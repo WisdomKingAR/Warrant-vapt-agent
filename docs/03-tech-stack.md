@@ -47,6 +47,7 @@ DECISION. Heterogeneous model families. Planned pairing is Gemini on one side an
 | Next.js 16 warning | ACTIVE | The scaffold writes frontend/AGENTS.md warning that Next 16 differs from older training data. Before writing Phase 6 code, read the guides under frontend/node_modules/next/dist/docs. Page params behavior must be checked against these local docs. UNVERIFIED until done |
 | npm audit | 16 moderate vulnerabilities reported by create-next-app | UNRESOLVED. Do not run audit fix --force blindly. Review the list during step 1.3 with the builder |
 | Docker | NOT INSTALLED on this machine | Blocker for step 1.2 (lab compose). The builder must install Docker Desktop. The registry itself is reachable; npm installs worked |
+| pytest | 9.2.0 | Test runner, added on the builder's agreement 2 Nov 2026 for test first development. Dev dependency only. VERIFIED |
 | httpx, defusedxml, cvss, WeasyPrint, Jinja2 | not yet installed | Their version rows stay VERIFY AT BUILD until the step that needs them |
 
 ## 2. Deliberate omissions
