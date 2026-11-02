@@ -1,0 +1,154 @@
+"""ActionGate and TaintMarker, docs/12 step 2.4, rules in docs/07 section 3.
+
+Decision order, fixed: shape, tool allowed, profile known, target scope
+check, taint flag, classification. HOLD for active profiles. DENY is final
+for that action and its reason goes back to the planner and into the audit
+chain. The planner's own opinion on active or passive is ignored; the table
+in docs/05 section 2 decides.
+
+The gate does not enqueue approvals and does not run anything. The run loop
+(step 3.1) refuses to execute anything the gate did not ALLOW.
+"""
+
+import json
+import sqlite3
+
+from app.features.audit.api import record_entry
+from app.features.scope.api import check_target
+from app.shared.hashing import sha256_hex
+
+# Provisional classification table, docs/05 section 2. niktoDefault may be
+# reclassified active if the organizers say Nikto counts as an active scan.
+PROFILES = {
+    "nmap": {"nmapDiscovery": "passive", "nmapServiceDetect": "passive"},
+    "zap": {"zapBaseline": "passive", "zapActiveScan": "active"},
+    "nikto": {"niktoDefault": "passive"},
+}
+
+ACTOR = "gateway"
+
+
+class TaintMarker:
+    """Remembers strings seen in tool output. Parsed fields carry them."""
+
+    def __init__(self):
+        self._values: list = []
+
+    def register(self, value: str) -> None:
+        value = str(value)
+        if value and value not in self._values:
+            self._values.append(value)
+
+    def is_tainted(self, text: str) -> bool:
+        """Soft flag: the text appears inside (or contains) a tainted string."""
+        if not text:
+            return False
+        return any(value in text or text in value for value in self._values)
+
+    def is_named(self, text: str) -> bool:
+        """Exact match: the tool output itself named this string verbatim.
+
+        Naming is the dangerous case. A banner that mentions a host inside an
+        approved range is not the same as the analyst approving that host.
+        """
+        return text in self._values
+
+
+def action_hash(tool: str, target: str, profile: str, parameters: dict) -> str:
+    """Hash of the normalized action. Used for repeats and approvals."""
+    normalized = json.dumps(
+        {"tool": tool, "target": target, "profile": profile, "parameters": parameters},
+        sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    )
+    return sha256_hex(normalized)
+
+
+def _shape_ok(tool: str, target: str, profile: str, parameters: dict) -> bool:
+    return (
+        isinstance(tool, str) and tool
+        and isinstance(target, str) and target
+        and isinstance(profile, str) and profile
+        and isinstance(parameters, dict)
+    )
+
+
+class ActionGate:
+    def __init__(self, conn: sqlite3.Connection, *, scope_id: str, taints: TaintMarker):
+        self._conn = conn
+        self._scope_id = scope_id
+        self._taints = taints
+
+    def _audit(self, decision: dict, tool: str, profile: str) -> None:
+        record_entry(
+            self._conn, actor=ACTOR, event="gateDecision",
+            payload={
+                "decision": decision["decision"], "reason": decision["reason"],
+                "tool": tool, "profile": profile,
+                "actionHash": decision.get("actionHash"),
+                "flagged": decision.get("flagged", False),
+            },
+        )
+
+    def _literally_registered(self, target: str) -> bool:
+        """True only when the analyst wrote this exact string themselves.
+
+        CIDR containment is deliberately NOT here. A host named verbatim in
+        tool output is tool chosen, even when it sits inside an approved
+        range; docs/07 says the gate can only use targets the analyst
+        registered, and a range entry is not a named host.
+        """
+        try:
+            from app.features.scope.api import scope_record
+            scope = scope_record(self._conn, self._scope_id)
+        except LookupError:
+            return False
+        written = list(scope["targets"]) + list(scope["exclusions"])
+        return target in written
+
+    def decide(self, tool: str, target: str, profile: str, parameters: dict, *, resolver=None) -> dict:
+        decision = self._decide(tool, target, profile, parameters, resolver=resolver)
+        decision["actionHash"] = action_hash(tool, target, profile, parameters)
+        self._audit(decision, tool, profile)
+        return decision
+
+    def _decide(self, tool: str, target: str, profile: str, parameters: dict, *, resolver) -> dict:
+        if not _shape_ok(tool, target, profile, parameters):
+            record_entry(self._conn, actor=ACTOR, event="gateDecision",
+                         payload={"decision": "DENY", "reason": "invalidShape",
+                                  "flagged": False})
+            return {"decision": "DENY", "reason": "invalidShape", "flagged": False}
+
+        scope = self._scope()
+        if tool not in PROFILES:
+            return {"decision": "DENY", "reason": "unknownTool", "flagged": False}
+        if tool not in scope["allowedTools"]:
+            return {"decision": "DENY", "reason": "toolNotAllowed", "flagged": False}
+        if profile not in PROFILES[tool]:
+            return {"decision": "DENY", "reason": "unknownProfile", "flagged": False}
+
+        scope_check = check_target(self._conn, self._scope_id, target, resolver=resolver)
+        if scope_check["decision"] == "DENY":
+            return {"decision": "DENY", "reason": scope_check["decisionReason"], "flagged": False}
+
+        # Exact naming by tool output is the hard control: a named host the
+        # analyst never wrote is a proposed new target and is denied.
+        named_by_tool = self._taints.is_named(target)
+        if named_by_tool and not self._literally_registered(target):
+            return {"decision": "DENY", "reason": "taintedTarget", "flagged": True}
+        flagged = self._taints.is_tainted(target)
+        if named_by_tool and self._literally_registered(target):
+            return {"decision": "ALLOW", "reason": "passive in scope", "flagged": True,
+                    "note": "named in tool output but registered by the analyst"}
+
+        category = PROFILES[tool][profile]
+        if category == "active":
+            return {"decision": "HOLD", "reason": "active action, held for human approval", "flagged": flagged}
+        return {
+            "decision": "ALLOW",
+            "reason": "passive in scope",
+            "flagged": flagged,
+        }
+
+    def _scope(self) -> dict:
+        from app.features.scope.api import scope_record
+        return scope_record(self._conn, self._scope_id)
