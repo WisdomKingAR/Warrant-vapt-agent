@@ -76,6 +76,17 @@ DECISION. The backend launches Nmap and Nikto as subprocesses with timeouts and 
 
 UNVERIFIED. Warrant source is original code written during the event. Third party tools are installed in Docker images, not modified or redistributed by the repo. The README will list every third party tool, library and model with its licence once checked, and will disclose that the gateway design derives from an earlier personal project and was reimplemented during the event.
 
-## 7. Not implemented
+## 7. Skills, frontend tooling
 
-Nothing in this document is installed or built yet.
+| Name | Source | Licence | Install (builder runs) | Status |
+|---|---|---|---|---|
+| UI UX Pro Max | github.com/nextlevelbuilder/ui-ux-pro-max-skill | MIT, VERIFIED from the repo LICENSE file, Copyright 2024 Next Level Builder | npm install -g ui-ux-pro-max-cli, then uipro init --ai opencode (the README lists opencode and a universal target that writes to .agents/skills) | Not installed |
+| Impeccable | github.com/pbakaus/impeccable | Apache 2.0, VERIFIED from the repo LICENSE file | npx impeccable install from the project root | Not installed |
+
+Use restriction per session rules step 1.0. These skills are used for craft only, inside the tokens of docs/13-design.md: accessibility, contrast, spacing, keyboard use, focus handling, loading, empty and error states, and review of finished screens. UI UX Pro Max advertises design system generation and new palettes and styles. Do not let it generate, adopt or recommend a design system, palette, font set or visual style. The design authority is docs/13-design.md, docs/09-ui-spec.md and docs/14-frontend-guidelines.md. No library a skill recommends (shadcn, Tailwind, animation packages) is added unless this document records it first with the builder's agreement. Skill engine binaries download at install time, so the installed versions stay UNVERIFIED until the builder runs the installers, then record them above.
+
+Filenames these tools may create (UNVERIFIED until install): PRODUCT.md and DESIGN.md from Impeccable. DESIGN.md must not drift from docs/13-design.md and should not be committed unless the builder decides otherwise.
+
+## 8. Not implemented
+
+Nothing in this document is installed or built yet. The skill entries above record what exists as a third party resource, not what is installed.

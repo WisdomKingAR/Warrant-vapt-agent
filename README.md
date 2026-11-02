@@ -86,3 +86,18 @@ Checked across all fifteen documents.
 10. Added tint tokens, CSS variable naming, a component reference, patterns and an audit checklist to design.md.
 
 Not checked, because it cannot be checked from here: any tool command, endpoint, version number, licence, free tier limit or output format. All of those stay UNVERIFIED until day one.
+
+---
+
+## 5. Acknowledgements
+
+Third party resources. Disclosed under hackathon rule 4.5. Licences were read on 2 Nov 2026 from the licence files in each repository.
+
+| Name | Source | Licence |
+|---|---|---|
+| UI UX Pro Max (agent skill, frontend craft only) | github.com/nextlevelbuilder/ui-ux-pro-max-skill | MIT |
+| Impeccable (agent skill, frontend craft only) | github.com/pbakaus/impeccable | Apache 2.0 |
+
+Both are used only for accessibility, contrast, spacing, keyboard use, focus handling and screen review inside the design tokens of docs/13-design.md. They do not define this project's design system. See docs/03-tech-stack.md section 7 for the use restrictions.
+
+Disclosure. The gateway design (scope, gateway, approvals, audit) derives from an earlier personal project, TETHER, and is being reimplemented fresh during the event. The planning documents in docs/ were written with AI assistance and are disclosed under rules 5.2 to 5.4.
