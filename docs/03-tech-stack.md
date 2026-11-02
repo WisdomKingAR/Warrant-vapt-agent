@@ -1,0 +1,81 @@
+# Warrant Tech Stack
+
+Warrant, an analyst led AI VAPT agent. No scan without authority, no finding without evidence.
+
+Version: draft 0.1, 1 Nov 2026. Label key: VERIFIED, UNVERIFIED, DECISION.
+
+Rule for this document. No version number below has been checked. Every version reads VERIFY AT BUILD, meaning: install on day one, record the installed version, and write it here. Licences are my recollection and are UNVERIFIED. Read each licence file before the README states anything.
+
+Implementation status: nothing is installed or built.
+
+---
+
+## 1. Stack
+
+| Layer | Choice | Version | Why | Licence (UNVERIFIED) |
+|---|---|---|---|---|
+| Backend | Python with FastAPI | VERIFY AT BUILD | Fast to build, typed, async, native WebSocket support, and the builder can read it | Recollection: permissive. Check |
+| Validation | pydantic | VERIFY AT BUILD | Validates planner JSON and the finding schema | Recollection: permissive. Check |
+| HTTP client | httpx | VERIFY AT BUILD | Async calls to ZAP and LLM endpoints | Recollection: permissive. Check |
+| State | SQLite | VERIFY AT BUILD | Single file, no server, enough for one analyst and the audit chain | Public domain per its own statement. Check |
+| XML parsing | defusedxml | VERIFY AT BUILD | Safe parsing for every untrusted XML file. Used regardless of what ElementTree does by default | Check |
+| CVSS | the cvss Python package | VERIFY AT BUILD | Deterministic scoring from a vector, so no model ever computes a score | Check |
+| Report | Jinja2 templates rendered by WeasyPrint | VERIFY AT BUILD | HTML and CSS to PDF with no browser. Needs system libraries inside the image | Recollection: permissive. Check |
+| Frontend | Next.js (App Router) with React and TypeScript | VERIFY AT BUILD | Builder's preferred stack, strong AI tool support, file based routing for the five screens. Used as a client side shell only. All logic stays in FastAPI | Recollection: permissive. Check |
+| LLM access | One router module | n/a | Fallback lists, cache, budget, record and replay in one place | Own code |
+| Gemini | Google Gemini SDK, free tier API key | VERIFY AT BUILD | Available key. One model family | Service terms, check |
+| xAI and OpenRouter | OpenAI compatible endpoints through httpx or the OpenAI SDK | VERIFY AT BUILD | Second family for thesis versus antithesis. Endpoint compatibility is UNVERIFIED | Service terms, check |
+| Network scanner | Nmap | VERIFY AT BUILD | Required tool. XML output is parseable | Nmap uses its own custom licence, not a standard open source one. Read it before shipping an image |
+| Web scanner | OWASP ZAP daemon | VERIFY AT BUILD | Required tool. REST API. Alerts carry cweid, evidence, confidence | Recollection: Apache 2.0. Check |
+| Web scanner | Nikto | VERIFY AT BUILD | Required tool. Output quality is uneven, so test it early | Recollection: GPL. Check |
+| Practice targets | OWASP Juice Shop, DVWA | VERIFY AT BUILD | Standard lab apps with published vulnerability lists | Recollection: MIT and GPL. Check |
+| Runtime | Docker and docker compose | VERIFY AT BUILD | Isolated lab, one command start | Check |
+
+DECISION. Heterogeneous model families. Planned pairing is Gemini on one side and Grok or an OpenRouter model on the other. The Grok (xAI) versus Groq question is unresolved. Resolve it on day one by looking at which console the key came from.
+
+## 2. Deliberate omissions
+
+1. No Postgres, Redis, Celery or message queue. One analyst, one process, SQLite.
+2. No authentication layer. Local only.
+3. No ORM beyond what is needed. Plain SQL keeps the audit chain easy to explain.
+4. No browser automation. ZAP handles web crawling.
+5. No hosted deployment. Scanners must reach the lab from the laptop.
+6. No Next.js API routes, server actions or server side data fetching. Next.js is only the frontend shell. A second backend would duplicate logic and split the audit trail.
+7. No UI kit or CSS framework. Plain CSS variables from docs/13-design.md. If you want shadcn components, add them here first and keep them inside the design tokens.
+8. Next.js version warning. Earlier projects noted that newer Next.js versions make page params asynchronous, so generated code written for older versions can break. Record the installed version and check the docs for it. VERIFY AT BUILD.
+
+## 3. Docker compose services
+
+DECISION, draft.
+
+| Service | Purpose | Notes |
+|---|---|---|
+| backend | FastAPI app, Nmap and Nikto installed in the image, WeasyPrint system libraries | Binds to localhost only |
+| frontend | Next.js app, production build served locally, dev server while building | Binds to localhost only |
+| zap | ZAP daemon with API key | Not exposed outside the compose network except localhost if needed |
+| juiceshop | Practice target | Localhost only |
+| dvwa | Practice target | DVWA normally needs a database container. VERIFY AT BUILD whether it needs a separate service |
+
+Network. One isolated compose network. Published ports bound to 127.0.0.1. Scope for practice runs is the compose network range only. When the organizer lab is released, the registered scope switches to the lab ranges.
+
+## 4. Process model
+
+DECISION. The backend launches Nmap and Nikto as subprocesses with timeouts and talks to ZAP over HTTP with status polling. Run status goes to the UI over WebSocket. No parallel scans in P0. Agent concurrency causes bugs, so P0 runs one action at a time.
+
+## 5. Day one verification list
+
+1. Install and record versions of Python, Node, Next.js, Docker, Nmap, Nikto, ZAP and the image tags for Juice Shop and DVWA.
+2. Confirm Nikto JSON output is valid on a real run.
+3. Confirm ZAP API calls work with the API key and that status polling endpoints behave as expected.
+4. Confirm WeasyPrint renders a PDF inside the backend container.
+5. Read the actual free tier limits for Gemini, OpenRouter and xAI.
+6. Read licence files for Nmap, ZAP, Nikto, DVWA, Juice Shop and the Python packages.
+7. Record laptop OS and RAM and size the lab to fit.
+
+## 6. Licensing assumptions for the README
+
+UNVERIFIED. Warrant source is original code written during the event. Third party tools are installed in Docker images, not modified or redistributed by the repo. The README will list every third party tool, library and model with its licence once checked, and will disclose that the gateway design derives from an earlier personal project and was reimplemented during the event.
+
+## 7. Not implemented
+
+Nothing in this document is installed or built yet.
