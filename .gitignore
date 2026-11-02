@@ -10,3 +10,6 @@ __pycache__/
 !backend/.env.example
 recordings/
 fixtures/lab/
+.agents
+.claude
+.freebuff
