@@ -1,0 +1,197 @@
+"""Run lifecycle and the single action executor, docs/12 step 3.1.
+
+One action at a time, per docs/03 section 4. The runs feature is the only
+orchestrator per docs/12 section 2 rule 2, so it is the one that writes the
+tool run entries the docs/07 promise to the audit chain (session plan note:
+adapters depend on shared only; this file closes that loop cleanly).
+
+Adapter contract, docs/05 section 1: a run(action) callable returning a dict
+with status (done, failed, timedOut), optional rawFilePath and sha256,
+exitCode, findings list, error text. Transport to the browser arrives over
+WebSocket in a later step; here events go to any EventSink, which tests and
+the future WS layer implement.
+"""
+
+import json
+import sqlite3
+from typing import Callable, Dict, Optional
+
+from app.features.audit.api import record_entry
+from app.features.gateway.service import ActionGate
+from app.features.approvals.service import ApprovalQueue
+from app.shared.clock import utc_now_string
+from app.shared.ids import make_id
+
+RESOLVER_PARAM = "resolver"
+
+
+class EventSink:
+    """Any object with emit(event dict). The WebSocket layer adds one later."""
+
+    def emit(self, event: dict) -> None:
+        raise NotImplementedError
+
+
+def create_run(conn: sqlite3.Connection, *, scopeId: str, request: str,
+               mode: str, sink: Optional[EventSink] = None) -> dict:
+    """Insert the run row and emit runStarted."""
+    row = conn.execute("SELECT COUNT(*) AS n FROM runs").fetchone()
+    run_id = make_id("R", row["n"] + 1)
+    conn.execute(
+        "INSERT INTO runs (runId, scopeId, request, mode, status, startedAt) "
+        "VALUES (?, ?, ?, ?, 'running', ?)",
+        (run_id, scopeId, request, mode, utc_now_string()),
+    )
+    conn.commit()
+    record_entry(conn, actor="analyst", event="runStarted",
+                 payload={"runId": run_id, "scopeId": scopeId, "mode": mode})
+    if sink:
+        sink.emit({"event": "runStarted", "runId": run_id, "mode": mode,
+                   "scopeSummary": {"scopeId": scopeId}})
+    return {"runId": run_id, "status": "running", "mode": mode}
+
+
+def stop_run(conn: sqlite3.Connection, run_id: str, *, reason: str) -> dict:
+    conn.execute(
+        "UPDATE runs SET status = 'stopped', stopReason = ?, endedAt = ? WHERE runId = ?",
+        (reason, utc_now_string(), run_id),
+    )
+    conn.commit()
+    record_entry(conn, actor="analyst", event="runStopped",
+                 payload={"runId": run_id, "reason": reason})
+    return {"runId": run_id, "stopReason": reason}
+
+
+def _action_id(conn: sqlite3.Connection, run_id: str) -> str:
+    row = conn.execute(
+        "SELECT COUNT(*) AS n FROM actions WHERE runId = ?", (run_id,)
+    ).fetchone()
+    return make_id("A", row["n"] + 1)
+
+
+def execute_action(
+    conn: sqlite3.Connection,
+    *,
+    runId: str,
+    action: dict,
+    gate: ActionGate,
+    adapters: Dict[str, Callable],
+    approvals: ApprovalQueue,
+    sink: Optional[EventSink] = None,
+    resolver=None,
+    step: int = 1,
+) -> dict:
+    """Gate one proposal, then run it only when gate said ALLOW. Nothing else."""
+    tool = action.get("tool")
+    target = action.get("target")
+    profile = action.get("profile")
+    parameters = action.get("parameters") or {}
+    action_id = _action_id(conn, runId)
+    decision = gate.decide(tool, target, profile, parameters, resolver=resolver)
+    action_hash = decision["actionHash"]
+
+    if decision["decision"] == "DENY":
+        conn.execute(
+            "INSERT INTO actions (actionId, runId, tool, target, profile, "
+            "parameters, actionHash, gateDecision, gateReason, status, error) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'DENY', ?, 'denied', ?)",
+            (action_id, runId, tool, target, profile, json.dumps(parameters),
+             action_hash, decision["reason"], decision["reason"]),
+        )
+        conn.commit()
+        return {"actionId": action_id, "status": "denied",
+                "reason": decision["reason"]}
+
+    if decision["decision"] == "HOLD":
+        conn.execute(
+            "INSERT INTO actions (actionId, runId, tool, target, profile, "
+            "parameters, actionHash, gateDecision, gateReason, status) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'HOLD', ?, 'held')",
+            (action_id, runId, tool, target, profile, json.dumps(parameters),
+             action_hash, decision["reason"]),
+        )
+        approvals.create_held(
+            runId=runId, actionId=action_id, tool=tool, target=target,
+            profile=profile, actionHash=action_hash,
+        )
+        conn.commit()
+        if sink:
+            sink.emit({"event": "approvalRequested", "approvalId": None,
+                       "actionSummary": f"{tool} {profile} {target}"})
+        return {"actionId": action_id, "status": "held",
+                "reason": decision["reason"]}
+
+    # ALLOW. Per docs/05, no adapter for an unknown or unregistered tool, so
+    # the failure path is executed honestly instead of inventing a run.
+    adapter = adapters.get(tool)
+    if adapter is None:
+        conn.execute(
+            "INSERT INTO actions (actionId, runId, tool, target, profile, "
+            "parameters, actionHash, gateDecision, gateReason, status, error) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'ALLOW', ?, 'failed', ?)",
+            (action_id, runId, tool, target, profile, json.dumps(parameters),
+             action_hash, decision["reason"], "no adapter registered for tool"),
+        )
+        conn.commit()
+        return {"actionId": action_id, "status": "failed",
+                "error": "no adapter registered for tool"}
+
+    started_at = utc_now_string()
+    conn.execute(
+        "INSERT INTO actions (actionId, runId, tool, target, profile, "
+        "parameters, actionHash, gateDecision, gateReason, status, startedAt) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, 'ALLOW', ?, 'running', ?)",
+        (action_id, runId, tool, target, profile, json.dumps(parameters),
+         action_hash, decision["reason"], started_at),
+    )
+    conn.commit()
+    record_entry(conn, actor="adapters", event="actionStarted",
+                 payload={"actionId": action_id, "tool": tool,
+                          "profile": profile, "target": target})
+    if sink:
+        sink.emit({"event": "actionStarted", "step": step, "tool": tool,
+                   "profile": profile, "mode": "LIVE"})
+
+    result = adapter({
+        "actionId": action_id, "runId": runId, "tool": tool, "target": target,
+        "profile": profile, "parameters": parameters,
+    })
+    ended_at = utc_now_string()
+    status = result.get("status", "failed")
+    error = result.get("error")
+    if status == "done":
+        conn.execute(
+            "UPDATE actions SET status = 'done', endedAt = ?, error = NULL WHERE actionId = ?",
+            (ended_at, action_id),
+        )
+        if result.get("rawFilePath") and result.get("sha256"):
+            conn.execute(
+                "INSERT INTO rawOutputs (rawOutputId, runId, tool, filePath, sha256, capturedAt) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (make_id("W", _raw_count(conn) + 1), runId, tool,
+                 result["rawFilePath"], result["sha256"], ended_at),
+            )
+        record_entry(conn, actor="adapters", event="actionFinished",
+                     payload={"actionId": action_id, "status": status,
+                              "rawSha256": result.get("sha256")})
+        if sink:
+            sink.emit({"event": "actionFinished", "step": step, "status": status,
+                       "duration": None, "findingsCreated": 0})
+    else:
+        conn.execute(
+            "UPDATE actions SET status = ?, endedAt = ?, error = ? WHERE actionId = ?",
+            (status, ended_at, error, action_id),
+        )
+        record_entry(conn, actor="adapters", event="actionFailed",
+                     payload={"actionId": action_id, "status": status,
+                              "error": error})
+        if sink:
+            sink.emit({"event": "actionFailed", "step": step, "status": status,
+                       "error": error})
+    conn.commit()
+    return {"actionId": action_id, "status": status,
+            "error": error if status != "done" else None}
+
+
+def _raw_count(conn: sqlite3.Connection) -> int:
+    return conn.execute("SELECT COUNT(*) AS n FROM rawOutputs").fetchone()["n"]
