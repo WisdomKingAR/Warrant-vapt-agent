@@ -1,0 +1,12 @@
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local data, never commit
+.env
+.env.*
+!backend/.env.example
+recordings/
+fixtures/lab/

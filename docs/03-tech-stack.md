@@ -33,6 +33,22 @@ Implementation status: nothing is installed or built.
 
 DECISION. Heterogeneous model families. Planned pairing is Gemini on one side and Grok or an OpenRouter model on the other. The Grok (xAI) versus Groq question is unresolved. Resolve it on day one by looking at which console the key came from.
 
+## 1.1 Installed versions, recorded 2 Nov 2026 from the real installs
+
+| Item | Version actually installed | Note |
+|---|---|---|
+| Python | 3.11.15 | System interpreter |
+| FastAPI | 0.162.0 | In backend/.venv, pip 24.0 with the truststore feature because pip's own CA bundle fails on this network. VERIFIED by pip list |
+| uvicorn | 0.54.0 | With standard extras. VERIFIED |
+| pydantic | 2.14.2 | VERIFIED. Starlette 1.10.0 comes with it |
+| Node | 22.18.0 | System interpreter. npm 11.5.2 |
+| Next.js | 16.4.4 | create-next-app latest, App Router scaffold with TypeScript, src dir, ESLint 9, no Tailwind. VERIFIED from package.json |
+| React | 19.3.0 | Installed with Next 16.4.4. VERIFIED |
+| Next.js 16 warning | ACTIVE | The scaffold writes frontend/AGENTS.md warning that Next 16 differs from older training data. Before writing Phase 6 code, read the guides under frontend/node_modules/next/dist/docs. Page params behavior must be checked against these local docs. UNVERIFIED until done |
+| npm audit | 16 moderate vulnerabilities reported by create-next-app | UNRESOLVED. Do not run audit fix --force blindly. Review the list during step 1.3 with the builder |
+| Docker | NOT INSTALLED on this machine | Blocker for step 1.2 (lab compose). The builder must install Docker Desktop. The registry itself is reachable; npm installs worked |
+| httpx, defusedxml, cvss, WeasyPrint, Jinja2 | not yet installed | Their version rows stay VERIFY AT BUILD until the step that needs them |
+
 ## 2. Deliberate omissions
 
 1. No Postgres, Redis, Celery or message queue. One analyst, one process, SQLite.
