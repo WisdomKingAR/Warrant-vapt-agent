@@ -79,10 +79,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Warrant API", version="0.1.0", lifespan=lifespan)
 
-# CORS: only the local dev frontend.
+# CORS goes LAST so it wraps everything, including 429 and 500 replies.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -90,24 +90,28 @@ app.add_middleware(
 
 
 # Rate limiting middleware.
+_RATE_LIMITS: Dict[tuple, Dict] = {}
+
 @app.middleware("http")
 async def rate_limit(request: Request, call_next):
-    ip = request.client.host if request.client else "unknown"
     path = request.url.path
+    if request.method == "OPTIONS" or path == "/health":
+        return await call_next(request)
+    ip = request.client.host if request.client else "unknown"
+    prefix = next((p for p in _LIMITS_BY_PREFIX if path.startswith(p)), "other")
     now = time.time()
-    bucket = _RATE_LIMITS.setdefault(ip, {"count": 0, "window_start": now})
+    bucket = _RATE_LIMITS.setdefault((ip, prefix), {"count": 0, "window_start": now})
     if now - bucket["window_start"] > _RATE_LIMIT_WINDOW:
         bucket["count"] = 0
         bucket["window_start"] = now
     bucket["count"] += 1
-    limit = _get_limit(path)
+    limit = _get_limit(path) * 10  # local tool, one analyst
     if bucket["count"] > limit:
-        return JSONResponse(
-            status_code=429,
-            content={"error": "rateLimited",
-                     "message": f"too many requests, limit {limit} per minute"},
-        )
-    return await call_next(request)
+        return JSONResponse(status_code=429, content={"error": "rateLimited", "message": f"limit {limit} per minute"})
+    try:
+        return await call_next(request)
+    except Exception:
+        return JSONResponse(status_code=500, content={"error": "internalError", "message": "an unexpected error occurred"})
 
 
 # Mount all feature routers under /api.
@@ -130,12 +134,12 @@ async def ws_run_events(websocket: WebSocket, run_id: str):
     """Stream run events to the frontend. Each message is a JSON-encoded event dict."""
     await run_event_manager.connect(run_id, websocket)
     try:
-        await websocket.send_json({"event": "connected", "runId": run_id})
+        await websocket.send_json({"type": "connected", "runId": run_id})
         while True:
             # Keepalive only; the run loop pushes events through WebSocketSink.
             data = await websocket.receive_text()
             if data == "ping":
-                await websocket.send_json({"event": "pong"})
+                await websocket.send_json({"type": "pong"})
     except WebSocketDisconnect:
         pass
     finally:

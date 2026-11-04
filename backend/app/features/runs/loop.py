@@ -134,7 +134,7 @@ def run_loop(
 
         if sink:
             sink.emit({
-                "event": "planProposed",
+                "type": "planProposed",
                 "runId": run_id,
                 "decision": proposal.decision,
                 "tool": proposal.tool,
@@ -180,7 +180,7 @@ def run_loop(
                     check_result = check_finding(conn, fid)
                     event = "findingRejected" if not check_result["passed"] else "findingCreated"
                     if sink:
-                        sink.emit({"event": event, "findingId": fid,
+                        sink.emit({"type": event, "findingId": fid,
                                    "reason": check_result.get("rejectionReason")})
                 except Exception as exc:
                     record_entry(conn, actor="findings", event="findingStoreError",
@@ -207,5 +207,5 @@ def _stop(conn: sqlite3.Connection, run_id: str, reason: str,
     record_entry(conn, actor="loop", event="runStopped",
                  payload={"runId": run_id, "reason": reason})
     if sink:
-        sink.emit({"event": "runStopped", "runId": run_id, "stopReason": reason})
+        sink.emit({"type": "runStopped", "runId": run_id, "stopReason": reason})
 

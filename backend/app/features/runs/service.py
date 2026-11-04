@@ -46,7 +46,7 @@ def create_run(conn: sqlite3.Connection, *, scopeId: str, request: str,
     record_entry(conn, actor="analyst", event="runStarted",
                  payload={"runId": run_id, "scopeId": scopeId, "mode": mode})
     if sink:
-        sink.emit({"event": "runStarted", "runId": run_id, "mode": mode,
+        sink.emit({"type": "runStarted", "runId": run_id, "mode": mode,
                    "scopeSummary": {"scopeId": scopeId}})
     return {"runId": run_id, "status": "running", "mode": mode}
 
@@ -116,7 +116,7 @@ def execute_action(
         )
         conn.commit()
         if sink:
-            sink.emit({"event": "approvalRequested", "approvalId": None,
+            sink.emit({"type": "approvalRequested", "approvalId": None,
                        "actionSummary": f"{tool} {profile} {target}"})
         return {"actionId": action_id, "status": "held",
                 "reason": decision["reason"]}
@@ -149,7 +149,7 @@ def execute_action(
                  payload={"actionId": action_id, "tool": tool,
                           "profile": profile, "target": target})
     if sink:
-        sink.emit({"event": "actionStarted", "step": step, "tool": tool,
+        sink.emit({"type": "actionStarted", "step": step, "tool": tool,
                    "profile": profile, "mode": "LIVE"})
 
     result = adapter({
@@ -175,7 +175,7 @@ def execute_action(
                      payload={"actionId": action_id, "status": status,
                               "rawSha256": result.get("sha256")})
         if sink:
-            sink.emit({"event": "actionFinished", "step": step, "status": status,
+            sink.emit({"type": "actionFinished", "step": step, "status": status,
                        "duration": None, "findingsCreated": 0})
     else:
         conn.execute(
@@ -186,7 +186,7 @@ def execute_action(
                      payload={"actionId": action_id, "status": status,
                               "error": error})
         if sink:
-            sink.emit({"event": "actionFailed", "step": step, "status": status,
+            sink.emit({"type": "actionFailed", "step": step, "status": status,
                        "error": error})
     conn.commit()
     return {"actionId": action_id, "status": status,

@@ -22,18 +22,22 @@ export class WarrantApiError extends Error {
   }
 }
 
-export async function api<T>(
-  path: string,
-  options?: RequestInit,
-): Promise<T> {
-  const url = `${BASE_URL}${path}`;
-  const res = await fetch(url, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(options?.headers ?? {}),
-    },
-    ...options,
-  });
+export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const { headers, ...rest } = options;
+  const hasBody = rest.body !== undefined && rest.body !== null;
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      ...rest,
+      headers: {
+        ...(hasBody ? { "Content-Type": "application/json" } : {}),
+        ...((headers as Record<string, string>) ?? {}),
+      },
+    });
+  } catch {
+    throw new WarrantApiError(`Cannot reach the backend at ${BASE_URL}. Is it running?`, 0);
+  }
+  // keep the rest of the function (the !res.ok block and the return) unchanged
 
   if (!res.ok) {
     const requestId = res.headers.get("x-request-id") ?? undefined;

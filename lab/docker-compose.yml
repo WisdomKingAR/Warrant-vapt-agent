@@ -7,7 +7,7 @@ services:
       - zap_home:/zap/.ZAP
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8090/JSON/core/view/version?apikey=changeme"]
+      test: ["CMD", "curl", "-f", "http://localhost:8090/JSON/core/view/version?apikey=${ZAP_API_KEY}"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -24,6 +24,12 @@ services:
     network_mode: "host"
     profiles:
       - tools
+
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
 
 volumes:
   zap_home:
