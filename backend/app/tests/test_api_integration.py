@@ -57,6 +57,33 @@ def test_scope_not_found(client):
     assert r.status_code == 404
 
 
+def test_create_and_read_scope(client):
+    """Regression test: POST /api/scope/ must return 201, not 500.
+
+    Covers the full HTTP path: register a scope, then read it back.
+    Prevents the missing-actor bug in features/scope/router.py from recurring.
+    """
+    r = client.post(
+        "/api/scope/",
+        json={
+            "targets": ["192.0.2.0/24"],
+            "exclusions": [],
+            "assetImpact": {"192.0.2.77": "high"},
+            "allowedTools": ["nmap", "zap", "nikto"],
+            "rateLimits": {},
+        },
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert "scopeId" in body
+    assert body["targets"] == ["192.0.2.0/24"]
+    scope_id = body["scopeId"]
+
+    r2 = client.get(f"/api/scope/{scope_id}")
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["scopeId"] == scope_id
+
+
 def test_run_not_found(client):
     r = client.get("/api/runs/R-NOTEXIST")
     assert r.status_code == 404

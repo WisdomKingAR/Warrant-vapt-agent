@@ -23,6 +23,11 @@ class CheckTargetRequest(BaseModel):
     target: str = Field(..., min_length=1, max_length=512)
 
 
+# P0 has no authentication, so the actor is a constant system label written
+# to the audit trail for the scopeRegistered event.
+_SCOPE_ACTOR = "analyst"
+
+
 @router.post("/", status_code=status.HTTP_201_CREATED)
 async def create_scope(body: RegisterScopeRequest) -> dict:
     conn = get_conn()
@@ -34,6 +39,7 @@ async def create_scope(body: RegisterScopeRequest) -> dict:
             assetImpact=body.assetImpact,
             allowedTools=body.allowedTools,
             rateLimits=body.rateLimits,
+            actor=_SCOPE_ACTOR,
         )
     finally:
         conn.close()
