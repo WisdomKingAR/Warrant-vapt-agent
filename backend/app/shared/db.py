@@ -175,3 +175,19 @@ def create_tables(conn: sqlite3.Connection) -> None:
     for name in TABLE_NAMES:
         conn.execute(_SCHEMA[name])
     conn.commit()
+
+import os as _os
+
+_DEFAULT_DB = Path(__file__).parents[4] / "warrant.db"
+
+
+def get_conn() -> sqlite3.Connection:
+    """Return a connection to the configured DB (env DB_PATH, default warrant.db).
+
+    Convenience wrapper used by all feature routers so they do not need to
+    carry the path through the call stack.
+    """
+    path = Path(_os.environ.get("DB_PATH", str(_DEFAULT_DB)))
+    conn = connect(path)
+    create_tables(conn)
+    return conn

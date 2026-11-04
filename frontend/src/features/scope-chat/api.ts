@@ -1,0 +1,22 @@
+import { api } from "@/shared/api/client";
+import type { Scope, CheckResult } from "./types";
+
+interface ScopePayload {
+  targets: string[];
+  exclusions: string[];
+  allowedTools: string[];
+  assetImpact: Record<string, unknown>;
+  rateLimits: Record<string, unknown>;
+}
+
+export const postScope = (data: ScopePayload) =>
+  api<Scope>("/api/scope/", { method: "POST", body: JSON.stringify(data) });
+
+export const getScope = (id: string) => api<Scope>(`/api/scope/${id}`);
+
+export const checkTarget = (scopeId: string, target: string) =>
+  api<CheckResult>("/api/scope/check", {
+    method: "POST",
+    body: JSON.stringify({ scopeId, target }),
+  });
+

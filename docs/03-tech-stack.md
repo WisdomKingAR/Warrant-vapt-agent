@@ -48,7 +48,11 @@ DECISION. Heterogeneous model families. Planned pairing is Gemini on one side an
 | npm audit | 16 moderate vulnerabilities reported by create-next-app | UNRESOLVED. Do not run audit fix --force blindly. Review the list during step 1.3 with the builder |
 | Docker | NOT INSTALLED on this machine | Blocker for step 1.2 (lab compose). The builder must install Docker Desktop. The registry itself is reachable; npm installs worked |
 | pytest | 9.2.0 | Test runner, added on the builder's agreement 2 Nov 2026 for test first development. Dev dependency only. VERIFIED |
-| httpx, defusedxml, cvss, WeasyPrint, Jinja2 | not yet installed | Their version rows stay VERIFY AT BUILD until the step that needs them |
+| Jinja2 | 3.1.6 | Installed 3 Nov 2026 for HTML report templates. VERIFIED by import |
+| WeasyPrint | 70.0 | Installed 4 Nov 2026 for PDF export. Native GTK libraries (libgobject) are missing on this Windows host, so PDF rendering fails here. Rendering inside the container is UNVERIFIED (docs/16 section 4 item 6) |
+| defusedxml | 0.7.1 | Installed 3 Nov 2026 for Nmap XML parsing. pip install defusedxml. VERIFIED by pip list |
+| httpx | 0.28.1 | Installed 3 Nov 2026 for ZAP REST API client. certifi 2026.10.23, httpcore 1.0.9. VERIFIED by pip list |
+| cvss | not yet installed | Its version row stays VERIFY AT BUILD until the step that needs it |
 
 ## 2. Deliberate omissions
 

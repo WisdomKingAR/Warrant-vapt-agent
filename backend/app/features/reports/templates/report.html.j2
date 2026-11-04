@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ title }}</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #111111;
+      --border: #cccccc;
+      --border-strong: #888888;
+      --mono: "Courier New", Courier, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+      --sev-critical: #b91c1c;
+      --sev-high: #c2410c;
+      --sev-medium: #ca8a04;
+      --sev-low: #15803d;
+      --sev-info: #1d4ed8;
+      --badge-live: #16a34a;
+      --badge-replay: #7c3aed;
+      --badge-import: #0369a1;
+      --label-ai: #6b21a8;
+      --radius: 4px;
+      --space: 4px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.6;
+      padding: calc(var(--space) * 8);
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    h1 { font-size: 1.75rem; margin-bottom: calc(var(--space) * 2); }
+    h2 { font-size: 1.25rem; margin: calc(var(--space) * 8) 0 calc(var(--space) * 3); border-bottom: 1px solid var(--border); padding-bottom: calc(var(--space) * 2); }
+    h3 { font-size: 1rem; margin: calc(var(--space) * 4) 0 calc(var(--space) * 2); }
+
+    p { margin-bottom: calc(var(--space) * 3); }
+
+    .cover {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: calc(var(--space) * 8);
+      margin-bottom: calc(var(--space) * 10);
+    }
+
+    .cover-meta { color: #555; font-size: 0.85rem; margin-top: calc(var(--space) * 3); }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: var(--radius);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #fff;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+    .badge-LIVE   { background: var(--badge-live); }
+    .badge-REPLAY { background: var(--badge-replay); }
+    .badge-IMPORT { background: var(--badge-import); }
+
+    .severity-tag {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: var(--radius);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .sev-critical { background: var(--sev-critical); }
+    .sev-high     { background: var(--sev-high); }
+    .sev-medium   { background: var(--sev-medium); }
+    .sev-low      { background: var(--sev-low); }
+    .sev-info     { background: var(--sev-info); }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-bottom: calc(var(--space) * 4);
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: calc(var(--space) * 2) calc(var(--space) * 3);
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f5f5f5; font-weight: 600; }
+
+    .finding-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: calc(var(--space) * 6);
+      overflow: hidden;
+    }
+    .finding-header {
+      padding: calc(var(--space) * 3) calc(var(--space) * 4);
+      background: #fafafa;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .finding-body { padding: calc(var(--space) * 4); }
+
+    .section-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #555;
+      margin-bottom: calc(var(--space) * 1);
+    }
+
+    .observation-box, .evidence-box, .ai-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: calc(var(--space) * 3);
+      margin-bottom: calc(var(--space) * 3);
+    }
+
+    .ai-box {
+      border-color: var(--label-ai);
+      background: #faf5ff;
+    }
+    .ai-label {
+      color: var(--label-ai);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    pre, code {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    pre {
+      background: #f5f5f5;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: calc(var(--space) * 3);
+      overflow-x: auto;
+    }
+
+    .disclaimer {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: calc(var(--space) * 4);
+      margin-top: calc(var(--space) * 10);
+      font-size: 0.8rem;
+      color: #555;
+    }
+
+    ul { padding-left: calc(var(--space) * 6); margin-bottom: calc(var(--space) * 3); }
+    li { margin-bottom: calc(var(--space) * 1); }
+  </style>
+</head>
+<body>
+
+<!-- ── Cover ──────────────────────────────────────────────────────────────── -->
+<div class="cover">
+  <h1>
+    {{ title }}
+    <span class="badge badge-{{ mode }}">{{ mode }}</span>
+  </h1>
+  <div class="cover-meta">
+    <strong>Report ID:</strong> {{ reportId }}<br/>
+    <strong>Run ID:</strong> {{ runId }}<br/>
+    <strong>Generated:</strong>
+      {{ generatedAt }} UTC &nbsp;/&nbsp; {{ generatedAt | to_ist }}<br/>
+    <strong>Status:</strong> {{ executiveSummary.status }}
+  </div>
+</div>
+
+<!-- ── Section 1: Executive Summary ──────────────────────────────────────── -->
+<h2>1. Executive Summary</h2>
+<p>
+  This report covers run <strong>{{ runId }}</strong> executed in
+  <strong>{{ mode }}</strong> mode.
+  {% if executiveSummary.startedAt %}
+  The run started at {{ executiveSummary.startedAt }} UTC
+  {% if executiveSummary.endedAt %}
+  and ended at {{ executiveSummary.endedAt }} UTC.
+  {% else %}
+  and has not yet ended.
+  {% endif %}
+  {% endif %}
+</p>
+<p>
+  <strong>Request:</strong> {{ executiveSummary.request or "—" }}
+</p>
+<table>
+  <thead>
+    <tr><th>Metric</th><th>Value</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Total findings</td><td>{{ executiveSummary.totalFindings }}</td></tr>
+    <tr><td>Confirmed</td><td>{{ executiveSummary.confirmed }}</td></tr>
+    <tr><td>Suspected</td><td>{{ executiveSummary.suspected }}</td></tr>
+  </tbody>
+</table>
+
+<!-- ── Section 2: Methodology ────────────────────────────────────────────── -->
+<h2>2. Methodology</h2>
+<p>
+  <strong>Actions executed:</strong> {{ methodology.actionsExecuted }}
+</p>
+{% if methodology.scope %}
+<h3>Scope</h3>
+<table>
+  <thead><tr><th>Field</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td>Scope ID</td><td>{{ methodology.scope.scopeId }}</td></tr>
+    <tr><td>Targets</td><td>{{ methodology.scope.targets | join(", ") }}</td></tr>
+    <tr><td>Exclusions</td><td>{{ methodology.scope.exclusions | join(", ") or "None" }}</td></tr>
+    <tr><td>Allowed tools</td><td>{{ methodology.scope.allowedTools | join(", ") or "Any" }}</td></tr>
+  </tbody>
+</table>
+{% endif %}
+
+<!-- ── Section 3: Findings ───────────────────────────────────────────────── -->
+<h2>3. Findings</h2>
+{% if findings %}
+{% for f in findings %}
+<div class="finding-card">
+  <div class="finding-header">
+    <span class="severity-tag sev-{{ f.severity | lower }}">{{ f.severity | upper }}</span>
+    <strong>{{ f.title }}</strong>
+    <span style="margin-left:auto; font-size:0.8rem; color:#555;">{{ f.findingId }}</span>
+  </div>
+  <div class="finding-body">
+
+    <div class="section-label">Observation</div>
+    <div class="observation-box">
+      {{ f.observation or "No observation recorded." }}
+    </div>
+
+    {% if f.evidenceItems %}
+    <div class="section-label">Evidence (verbatim)</div>
+    {% for ev in f.evidenceItems %}
+    <div class="evidence-box">
+      <div style="font-size:0.8rem; color:#555; margin-bottom:4px;">
+        Tool: <strong>{{ ev.tool }}</strong> &nbsp;|&nbsp;
+        Ref: <code>{{ ev.rawRef }}</code> &nbsp;|&nbsp;
+        Captured: {{ ev.capturedAt }}
+      </div>
+      <pre>{{ ev.excerpt }}</pre>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if f.aiInference %}
+    <div class="ai-box">
+      <div class="ai-label">⚠ AI Inference — not a verified human assessment</div>
+      <p style="margin-top:8px;">{{ f.aiInference }}</p>
+    </div>
+    {% endif %}
+
+    <table>
+      <thead><tr><th>Field</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>Host</td><td>{{ f.assetHost }}</td></tr>
+        {% if f.assetPort %}<tr><td>Port</td><td>{{ f.assetPort }}</td></tr>{% endif %}
+        {% if f.assetUrl %}<tr><td>URL</td><td><code>{{ f.assetUrl }}</code></td></tr>{% endif %}
+        <tr><td>Status</td><td>{{ f.status }}</td></tr>
+        {% if f.cvssScore %}<tr><td>CVSS score</td><td>{{ f.cvssScore }}</td></tr>{% endif %}
+        {% if f.cwe %}<tr><td>CWE</td><td>{{ f.cwe | join(", ") }}</td></tr>{% endif %}
+        {% if f.cve %}<tr><td>CVE</td><td>{{ f.cve | join(", ") }}</td></tr>{% endif %}
+        <tr><td>First seen</td><td>{{ f.firstSeen }}</td></tr>
+        <tr><td>Last seen</td><td>{{ f.lastSeen }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endfor %}
+{% else %}
+<p>No findings recorded for this run.</p>
+{% endif %}
+
+<!-- ── Section 4: Severity Distribution ──────────────────────────────────── -->
+<h2>4. Severity Distribution</h2>
+<table>
+  <thead>
+    <tr><th>Severity</th><th>Count</th></tr>
+  </thead>
+  <tbody>
+    {% for level in ["critical", "high", "medium", "low", "info"] %}
+    <tr>
+      <td><span class="severity-tag sev-{{ level }}">{{ level | upper }}</span></td>
+      <td>{{ severityDistribution[level] }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<!-- ── Section 5: Impact and Remediation ─────────────────────────────────── -->
+<h2>5. Impact and Remediation</h2>
+<p style="font-style: italic; color: #555;">{{ impactRemediation.note }}</p>
+{% for f in impactRemediation.findings %}
+{% if f.status != "rejected" %}
+<h3>{{ f.findingId }} — {{ f.title }}</h3>
+{% if f.aiInference %}
+<div class="ai-box">
+  <div class="ai-label">⚠ AI Inference — remediation guidance</div>
+  <p style="margin-top:8px;">{{ f.aiInference }}</p>
+</div>
+{% else %}
+<p>No AI inference available. Manual review required.</p>
+{% endif %}
+{% endif %}
+{% endfor %}
+
+<!-- ── Section 6: Limitations ────────────────────────────────────────────── -->
+<h2>6. Limitations</h2>
+<ul>
+  {% for item in limitations %}
+  <li>{{ item }}</li>
+  {% endfor %}
+</ul>
+
+<!-- ── Disclaimer ─────────────────────────────────────────────────────────── -->
+<div class="disclaimer">
+  <strong>Disclaimer.</strong>
+  This report was produced by the Warrant automated VAPT agent. It is not a
+  substitute for a manual penetration test performed by a qualified security
+  professional. All findings labelled SUSPECTED require manual confirmation
+  before remediation action is taken. AI inferences are generated by a language
+  model and may contain errors. The injection test cases used in this run were
+  crafted by the Warrant project team. No claims of zero false positives,
+  compliance certification, or full autonomy are made.
+</div>
+
+</body>
+</html>

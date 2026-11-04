@@ -1,0 +1,11 @@
+{
+  "decision": "stop",
+  "tool": null,
+  "target": null,
+  "profile": null,
+  "parameters": {},
+  "rationale": "All in-scope hosts scanned. No further allowed tools or unexplored targets remain.",
+  "basedOn": [],
+  "expectedEvidence": null,
+  "stopReason": "scanComplete"
+}

@@ -1,0 +1,2 @@
+export { ScopeChatPage } from "./ScopeChatPage";
+

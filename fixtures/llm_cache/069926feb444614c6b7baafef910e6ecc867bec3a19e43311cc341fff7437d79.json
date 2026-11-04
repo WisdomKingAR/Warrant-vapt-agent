@@ -1,0 +1,11 @@
+{
+  "decision": "runTool",
+  "tool": "nmap",
+  "target": "192.168.1.1",
+  "profile": "quick",
+  "parameters": {},
+  "rationale": "No prior scans exist. A quick nmap scan against the single in-scope host establishes open TCP ports and running services. This is the mandatory first step.",
+  "basedOn": [],
+  "expectedEvidence": "Open TCP port list and service version banner for 192.168.1.1.",
+  "stopReason": null
+}

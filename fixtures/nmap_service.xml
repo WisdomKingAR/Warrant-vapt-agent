@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- REPLAY: practice target fixture. Not real scan output. Labelled per docs/05 section 1. -->
+<!DOCTYPE nmaprun>
+<nmaprun scanner="nmap" args="nmap -sV -oX - 192.168.1.1" start="1730000100"
+         version="7.95" xmloutputversion="1.05">
+  <host starttime="1730000110" endtime="1730000140">
+    <status state="up" reason="syn-ack" reason_ttl="64"/>
+    <address addr="192.168.1.1" addrtype="ipv4"/>
+    <hostnames>
+      <hostname name="router.local" type="PTR"/>
+    </hostnames>
+    <ports>
+      <port protocol="tcp" portid="22">
+        <state state="open" reason="syn-ack" reason_ttl="64"/>
+        <service name="ssh" product="OpenSSH" version="8.9p1"
+                 extrainfo="Ubuntu-3ubuntu0.4" method="probed" conf="10"/>
+      </port>
+      <port protocol="tcp" portid="80">
+        <state state="open" reason="syn-ack" reason_ttl="64"/>
+        <service name="http" product="nginx" version="1.24.0"
+                 method="probed" conf="10"/>
+      </port>
+      <port protocol="tcp" portid="8080">
+        <state state="open" reason="syn-ack" reason_ttl="64"/>
+        <service name="http-proxy" product="Juice Shop" version="17.0.0"
+                 method="probed" conf="7"/>
+      </port>
+      <port protocol="tcp" portid="443">
+        <state state="closed" reason="reset" reason_ttl="64"/>
+        <service name="https" method="table" conf="3"/>
+      </port>
+    </ports>
+    <times srtt="500" rttvar="100" to="100000"/>
+  </host>
+  <runstats>
+    <finished time="1730000150" elapsed="40.0" summary="Nmap done at Mon Nov  4 00:02:30 2026"/>
+    <hosts up="1" down="0" total="1"/>
+  </runstats>
+</nmaprun>
+

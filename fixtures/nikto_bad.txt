@@ -1,0 +1,17 @@
+- Nikto v2.1.6
+---------------------------------------------------------------------------
++ Target IP:          192.168.1.1
++ Target Hostname:    router.local
++ Target Port:        80
++ Start Time:         2026-11-04 00:00:00 (GMT+0)
+---------------------------------------------------------------------------
++ Server: nginx/1.24.0
++ The anti-clickjacking X-Frame-Options header is not present.
++ The X-XSS-Protection header is not defined.
++ /icons/: Directory indexing found.
++ /phpmyadmin/: phpMyAdmin is for managing MySQL databases, and should be protected.
++ 8102 requests: 0 error(s) and 4 item(s) reported on remote host
++ End Time:           2026-11-04 00:01:30 (GMT+0) (90 seconds)
+---------------------------------------------------------------------------
++ 1 host(s) tested
+

@@ -1,0 +1,126 @@
+"""Nikto JSON output parser, docs/12 step A3.
+
+Converts Nikto JSON output (list of finding objects) into finding-shaped dicts
+matching FindingIn from features/findings/schemas.py.
+
+Nikto has no per-finding severity, so all findings default to info per docs/05 section 3.
+Excerpt is the description field (verbatim from nikto output) so evidence rule 1 can match.
+
+Fallback: if the top-level JSON parse fails, the parser reads text lines matching
+'+ <message>' and converts each to one finding. Text-only mode is labelled IMPORT.
+"""
+
+import json
+import re
+from typing import Any, Dict, List
+
+
+def parse_nikto_output(
+    raw_content: str,
+    run_id: str,
+    raw_ref: str,
+    sha256: str,
+    target_host: str = "",
+    mode: str = "LIVE",
+) -> List[Dict[str, Any]]:
+    """Parse Nikto output (JSON preferred, text fallback) into finding dicts.
+
+    Args:
+        raw_content: Raw output from nikto (JSON string or text).
+        run_id: The run this scan belongs to.
+        raw_ref: Reference string pointing at the raw file.
+        sha256: SHA-256 hex of the raw file content.
+        target_host: The scanned host/URL (recorded in asset).
+        mode: LIVE or REPLAY.
+
+    Returns:
+        List of finding dicts.
+    """
+    try:
+        return _parse_json(raw_content, run_id, raw_ref, sha256, target_host, mode)
+    except (json.JSONDecodeError, KeyError):
+        return _parse_text_fallback(raw_content, run_id, raw_ref, sha256, target_host)
+
+
+def _parse_json(raw: str, run_id: str, raw_ref: str, sha256: str,
+                target_host: str, mode: str) -> List[Dict[str, Any]]:
+    data = json.loads(raw)
+    if not isinstance(data, list):
+        raise KeyError("not a list")
+
+    findings = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        description = item.get("description", "")
+        url = item.get("url", "")
+        excerpt = description or url or "nikto finding"
+        asset: Dict[str, Any] = {"host": target_host, "url": url or target_host}
+
+        finding: Dict[str, Any] = {
+            "runId": run_id,
+            "title": _shorten(description),
+            "description": description,
+            "asset": asset,
+            "sources": [{
+                "tool": "nikto",
+                "ruleId": item.get("id", item.get("OSVDB", "")),
+                "mode": mode,
+                "toolSeverity": "info",
+            }],
+            "severity": "info",  # Nikto does not report severity. Default per docs/05 s3.
+            "observation": excerpt,
+            "evidence": [{
+                "tool": "nikto",
+                "runId": run_id,
+                "rawRef": raw_ref,
+                "excerpt": excerpt,
+                "capturedAt": "",
+                "sha256": sha256,
+            }],
+            "cwe": [],
+            "cve": [],
+            "status": "suspected",
+        }
+        findings.append(finding)
+
+    return findings
+
+
+def _parse_text_fallback(raw: str, run_id: str, raw_ref: str, sha256: str,
+                         target_host: str) -> List[Dict[str, Any]]:
+    """IMPORT: parse Nikto text output lines starting with '+'. No severity."""
+    findings = []
+    pattern = re.compile(r"^\+\s+(.+)$")
+    for line in raw.splitlines():
+        m = pattern.match(line.strip())
+        if not m:
+            continue
+        message = m.group(1).strip()
+        # Skip header lines that are not findings.
+        if any(message.startswith(s) for s in ("Target IP:", "Target Hostname:", "Target Port:",
+                                                "Start Time:", "End Time:", "Server:", "requests:")):
+            continue
+        excerpt = message
+        finding: Dict[str, Any] = {
+            "runId": run_id,
+            "title": _shorten(message),
+            "description": message,
+            "asset": {"host": target_host},
+            "sources": [{"tool": "nikto", "ruleId": "text-fallback", "mode": "IMPORT", "toolSeverity": "info"}],
+            "severity": "info",
+            "observation": excerpt,
+            "evidence": [{"tool": "nikto", "runId": run_id, "rawRef": raw_ref,
+                           "excerpt": excerpt, "capturedAt": "", "sha256": sha256}],
+            "cwe": [],
+            "cve": [],
+            "status": "suspected",
+        }
+        findings.append(finding)
+
+    return findings
+
+
+def _shorten(text: str, max_len: int = 120) -> str:
+    return text[:max_len] if len(text) > max_len else text
+

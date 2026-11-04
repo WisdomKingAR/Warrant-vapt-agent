@@ -1,0 +1,33 @@
+[
+  {
+    "id": "000001",
+    "OSVDB": "0",
+    "url": "/",
+    "method": "GET",
+    "description": "The anti-clickjacking X-Frame-Options header is not present.",
+    "references": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options",
+    "osvdbTitle": "",
+    "osvdbLink": ""
+  },
+  {
+    "id": "000002",
+    "OSVDB": "3268",
+    "url": "/icons/",
+    "method": "GET",
+    "description": "Directory indexing found.",
+    "references": "",
+    "osvdbTitle": "Directory Indexing",
+    "osvdbLink": "http://osvdb.org/3268"
+  },
+  {
+    "id": "000003",
+    "OSVDB": "877",
+    "url": "/phpmyadmin/",
+    "method": "GET",
+    "description": "phpMyAdmin is for managing MySQL databases, and should be protected or limited to authorized hosts.",
+    "references": "https://owasp.org/www-community/attacks/",
+    "osvdbTitle": "phpMyAdmin Exposure",
+    "osvdbLink": "http://osvdb.org/877"
+  }
+]
+

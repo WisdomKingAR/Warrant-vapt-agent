@@ -1,0 +1,18 @@
+import { api } from "@/shared/api/client";
+import type { Finding, Evidence } from "./types";
+
+interface FindingsResponse { findings: Finding[]; total: number; }
+
+export const getFindings = (params?: { runId?: string; severity?: string }) => {
+  const qs = new URLSearchParams();
+  if (params?.runId) qs.set("runId", params.runId);
+  if (params?.severity) qs.set("severity", params.severity);
+  return api<FindingsResponse>(`/api/findings/?${qs}`);
+};
+
+export const getFinding = (id: string) => api<Finding>(`/api/findings/${id}`);
+export const getEvidence = (id: string) => api<Evidence>(`/api/evidence/${id}`);
+
+export const patchFinding = (id: string, field: string, value: string, reason: string) =>
+  api<Finding>(`/api/findings/${id}`, { method: "PATCH", body: JSON.stringify({ field, value, reason }) });
+

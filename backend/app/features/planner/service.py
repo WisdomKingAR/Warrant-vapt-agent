@@ -1,0 +1,101 @@
+"""Planner service and proposal validation.
+
+Docs reference: docs/04 section 2 and docs/12 step B2.
+Dependencies: depends on features.llm only per docs/12 section 2.
+"""
+
+import json
+import sqlite3
+from typing import Any, Dict, List, Optional
+
+from app.features.llm.api import call_llm
+from app.features.planner.prompt import SYSTEM_PROMPT, build_user_prompt
+from app.features.planner.schemas import PlannerInput, Proposal
+
+
+def validate_proposal(proposal: Proposal, planner_input: PlannerInput) -> None:
+    """Enforce the six deterministic planner rules from docs/04 section 2.2."""
+    if proposal.decision in ("runTool", "act"):
+        if not proposal.tool or proposal.tool == "none":
+            raise ValueError("Proposal decision is runTool/act but tool is missing or none")
+        if not proposal.target:
+            raise ValueError("Proposal decision is runTool/act but target is missing")
+        if not proposal.profile:
+            raise ValueError("Proposal decision is runTool/act but profile is missing")
+
+        if proposal.tool not in planner_input.allowedTools:
+            raise ValueError(
+                f"Proposed tool '{proposal.tool}' is not in allowedTools: {planner_input.allowedTools}"
+            )
+
+        valid_profiles = planner_input.profiles.get(proposal.tool, [])
+        if proposal.profile not in valid_profiles:
+            raise ValueError(
+                f"Proposed profile '{proposal.profile}' is not valid for tool '{proposal.tool}'. "
+                f"Allowed: {valid_profiles}"
+            )
+
+        # Check target against registered scope targets and known inventory
+        scope_targets = planner_input.scope.get("targets", [])
+        inventory_hosts = [item.get("host") for item in planner_input.inventory if item.get("host")]
+        valid_targets = set(scope_targets + inventory_hosts)
+        if valid_targets and proposal.target not in valid_targets:
+            # Check prefix or substring if target is a URL based on known host
+            if not any(proposal.target.startswith(vt) or vt in proposal.target for vt in valid_targets):
+                raise ValueError(
+                    f"Target '{proposal.target}' is not in scope targets or discovered inventory"
+                )
+
+        # Rule 5: basedOn references
+        if planner_input.history:
+            valid_ids = {
+                item.get("id")
+                for item in (planner_input.inventory + planner_input.findings)
+                if item.get("id")
+            }
+            if valid_ids and not any(bid in valid_ids for bid in proposal.basedOn):
+                raise ValueError(
+                    f"basedOn {proposal.basedOn} must reference a known inventory or finding id"
+                )
+
+        # Rule 6: Duplicate prevention
+        for hist in planner_input.history:
+            if (
+                hist.get("tool") == proposal.tool
+                and hist.get("target") == proposal.target
+                and hist.get("profile") == proposal.profile
+                and hist.get("status") in ("done", "denied", "held")
+            ):
+                raise ValueError(
+                    f"Action {proposal.tool}:{proposal.profile} on {proposal.target} "
+                    f"already exists in history with status {hist.get('status')}"
+                )
+
+    elif proposal.decision == "stop":
+        if not proposal.stopReason:
+            raise ValueError("Proposal decision is stop but stopReason is missing")
+
+
+def plan_next_action(
+    planner_input: PlannerInput,
+    run_id: Optional[str] = None,
+    conn: Optional[sqlite3.Connection] = None,
+) -> Proposal:
+    """Ask planner LLM for the next action and validate it."""
+    user_prompt = build_user_prompt(planner_input)
+    raw_dict, _ = call_llm(
+        role="planner",
+        system_prompt=SYSTEM_PROMPT,
+        user_input=user_prompt,
+        run_id=run_id,
+        conn=conn,
+    )
+
+    try:
+        proposal = Proposal.model_validate(raw_dict)
+    except Exception as exc:
+        raise ValueError(f"Planner output does not match Proposal schema: {exc}") from exc
+
+    validate_proposal(proposal, planner_input)
+    return proposal
+

@@ -190,7 +190,9 @@ def execute_action(
                        "error": error})
     conn.commit()
     return {"actionId": action_id, "status": status,
-            "error": error if status != "done" else None}
+            "error": error if status != "done" else None,
+            "findings": result.get("findings") or [],
+            "mode": result.get("mode")}
 
 
 def _raw_count(conn: sqlite3.Connection) -> int:
