@@ -79,14 +79,29 @@ python tools/seed_llm_cache.py
 
 ## 4. Environment variables
 
+A full annotated checklist lives in `backend/.env.example`. Copy it to `backend/.env` and fill in values. The backend does not read `.env` files on its own, so export the variables in the shell first:
+
+```bash
+set -a; source backend/.env; set +a
+```
+
 | Variable | Default | Description |
 |---|---|---|
-| `DB_PATH` | `./warrant.db` | SQLite database path |
+| `DB_PATH` | `warrant.db` | SQLite database path |
+| `RUN_OUTPUT_DIR` | `/tmp/warrant_runs` | Raw nmap and nikto output; set a Windows path explicitly |
 | `LLM_MODE` | `REPLAY` | `LIVE` or `REPLAY` |
 | `LLM_CACHE_DIR` | `fixtures/llm_cache` | REPLAY cache directory |
 | `GEMINI_API_KEY` | — | Required for LLM_MODE=LIVE with Gemini |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Model for planner, thesis and final calls |
 | `OPENROUTER_API_KEY` | — | Fallback for LLM_MODE=LIVE |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend URL for frontend |
+| `OPENROUTER_MODEL` | `openrouter/auto` | Model for the non Gemini roles |
+| `ZAP_BASE_URL` | — | ZAP REST API base, for example `http://localhost:8090` |
+| `ZAP_API_KEY` | — | Must match `ZAP_API_KEY` in `lab/.env` |
+| `NMAP_FIXTURE_DIR` | — | Replay directory for recorded nmap output |
+| `ZAP_FIXTURE_DIR` | — | Replay directory for recorded ZAP alerts |
+| `NIKTO_FIXTURE_DIR` | — | Replay directory for recorded nikto output |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend URL for frontend, set in `frontend/.env.local` |
+| `NEXT_PUBLIC_WS_URL` | `ws://localhost:8000` | Run event socket, set in `frontend/.env.local` |
 
 ---
 
