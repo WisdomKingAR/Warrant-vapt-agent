@@ -5,13 +5,11 @@ token printed to terminal at startup. This is the only place approve/reject
 controls exist in the backend.
 """
 
-import os
-
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.features.approvals.service import ApprovalQueue
-from app.shared.db import connect
+from app.shared.db import get_conn
 
 router = APIRouter(prefix="/human/approvals", tags=["human-approvals"])
 
@@ -42,7 +40,7 @@ class DecisionRequest(BaseModel):
              dependencies=[Depends(_verify_token)])
 async def decide(approval_id: str, body: DecisionRequest) -> dict:
     """Approve or reject a held action. Human token required in X-Human-Token."""
-    conn = connect()
+    conn = get_conn()
     try:
         row = conn.execute(
             "SELECT * FROM approvals WHERE approvalId = ?", (approval_id,)

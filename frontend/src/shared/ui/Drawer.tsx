@@ -12,24 +12,30 @@ interface DrawerProps {
 export function Drawer({ open, onClose, title, children }: DrawerProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
 
-  // Close on Escape
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [open, onClose]);
-
-  // Focus first focusable element on open
   useEffect(() => {
     if (!open || !drawerRef.current) return;
-    const focusable = drawerRef.current.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    const previousFocus = document.activeElement;
+    const focusable = () => drawerRef.current?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     );
-    if (focusable.length > 0) focusable[0].focus();
-  }, [open]);
+    focusable()?.[0]?.focus();
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { onClose(); return; }
+      if (e.key !== "Tab") return;
+      const items = focusable();
+      if (!items?.length) { e.preventDefault(); return; }
+      if (e.shiftKey && document.activeElement === items[0]) {
+        e.preventDefault(); items[items.length - 1].focus();
+      } else if (!e.shiftKey && document.activeElement === items[items.length - 1]) {
+        e.preventDefault(); items[0].focus();
+      }
+    };
+    document.addEventListener("keydown", handler);
+    return () => {
+      document.removeEventListener("keydown", handler);
+      if (previousFocus instanceof HTMLElement) previousFocus.focus();
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -101,7 +107,7 @@ export function Drawer({ open, onClose, title, children }: DrawerProps) {
           <span id="drawer-title" style={titleStyle}>
             {title}
           </span>
-          <button style={closeStyle} onClick={onClose} aria-label="Close drawer">
+          <button type="button" style={closeStyle} onClick={onClose} aria-label="Close drawer">
             ✕
           </button>
         </div>

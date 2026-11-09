@@ -45,6 +45,8 @@ async def post_generate_report(run_id: str) -> dict:
     }
     return {
         "reportId": result["reportId"],
+        "runId": result["runId"],
+        "generatedAt": result["generatedAt"],
         "htmlPath": result["htmlPath"],
         "pdfPath": result.get("pdfPath"),
         "pdfError": result.get("pdfError"),
@@ -77,7 +79,7 @@ async def get_report_pdf(report_id: str):
     pdf_path = entry.get("pdfPath")
     if not pdf_path or not Path(pdf_path).exists():
         raise HTTPException(
-            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={
                 "error": "pdfUnavailable",
                 "message": entry.get("pdfError")

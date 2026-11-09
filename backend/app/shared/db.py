@@ -22,6 +22,8 @@ TABLE_NAMES = [
     "approvals",
     "auditEntries",
     "llmCalls",
+    "debateResults",
+    "nvdCache",
 ]
 
 _SCHEMA = {
@@ -159,6 +161,21 @@ _SCHEMA = {
             timestamp        TEXT NOT NULL
         )
     """,
+    "debateResults": """
+        CREATE TABLE IF NOT EXISTS debateResults (
+            debateResultId TEXT PRIMARY KEY,
+            findingId      TEXT NOT NULL UNIQUE REFERENCES findings(findingId),
+            result         TEXT NOT NULL,
+            createdAt      TEXT NOT NULL
+        )
+    """,
+    "nvdCache": """
+        CREATE TABLE IF NOT EXISTS nvdCache (
+            cveId     TEXT PRIMARY KEY,
+            response  TEXT NOT NULL,
+            fetchedAt TEXT NOT NULL
+        )
+    """,
 }
 
 
@@ -174,11 +191,19 @@ def create_tables(conn: sqlite3.Connection) -> None:
     """Create every table if it does not exist. Safe to call again."""
     for name in TABLE_NAMES:
         conn.execute(_SCHEMA[name])
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(findings)")}
+    for name, sql_type in {
+        "nvdCvssScore": "REAL",
+        "nvdDescription": "TEXT",
+        "evidenceNotes": "TEXT",
+    }.items():
+        if name not in columns:
+            conn.execute(f"ALTER TABLE findings ADD COLUMN {name} {sql_type}")
     conn.commit()
 
 import os as _os
 
-_DEFAULT_DB = Path(__file__).parents[4] / "warrant.db"
+_DEFAULT_DB = Path(__file__).parents[3] / "warrant.db"
 
 
 def get_conn() -> sqlite3.Connection:

@@ -92,7 +92,7 @@ def test_event_sequence_for_a_done_adapter(conn, queue):
     sink = Sink()
     execute(conn, queue, {"nmap": fake_adapter(conn, [])}, tool="nmap",
             profile="nmapDiscovery", sink=sink)
-    names = [e["event"] for e in sink.events]
+    names = [e["type"] for e in sink.events]
     assert names == ["actionStarted", "actionFinished"]
 
 

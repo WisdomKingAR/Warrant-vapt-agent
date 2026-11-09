@@ -1,6 +1,8 @@
 """Tests for ModelRouter. Docs reference: docs/04 section 5 and docs/12 step B1."""
 
 from unittest.mock import patch
+
+import httpx
 import pytest
 
 from app.features.llm.cache import make_cache_key
@@ -53,6 +55,67 @@ def test_router_records_to_database(tmp_path):
     assert row["role"] == "antithesis"
     assert row["runId"] == "R-TEST-1"
     assert row["label"] == "REPLAY"
+
+
+def test_router_maps_provider_error_without_key(tmp_path, monkeypatch):
+    """A provider status becomes a clear RuntimeError, never the key URL."""
+    monkeypatch.setenv("LLM_MODE", "LIVE")
+    monkeypatch.setenv("GEMINI_API_KEY", "secret-key-value")
+    router = ModelRouter(cache_dir=tmp_path, budget=10)
+    request = httpx.Request("POST", "https://example.test/generateContent?key=secret-key-value")
+    response = httpx.Response(503, request=request, json={"error": {"status": "UNAVAILABLE"}})
+
+    def fail(*args, **kwargs):
+        raise httpx.HTTPStatusError("provider failed", request=request, response=response)
+
+    monkeypatch.setattr(router, "_call_gemini_api", fail)
+
+    with pytest.raises(RuntimeError) as caught:
+        router.call_json("planner", "Sys", "Input", model="gemini-2.5-flash")
+
+    message = str(caught.value)
+    assert "HTTP 503" in message
+    assert "UNAVAILABLE" in message
+    assert "secret-key-value" not in message
+
+
+def test_router_maps_provider_timeout(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM_MODE", "LIVE")
+    monkeypatch.setenv("GEMINI_API_KEY", "secret-key-value")
+    router = ModelRouter(cache_dir=tmp_path, budget=10)
+
+    def slow(*args, **kwargs):
+        raise httpx.ReadTimeout("slow provider")
+
+    monkeypatch.setattr(router, "_call_gemini_api", slow)
+
+    with pytest.raises(RuntimeError, match="timed out"):
+        router.call_json("planner", "Sys", "Input", model="gemini-2.5-flash")
+
+
+def test_router_commits_call_record(tmp_path):
+    """The llmCalls row survives closing the connection, so accounts persist."""
+    db_path = tmp_path / "commit.db"
+    conn = connect(db_path)
+    create_tables(conn)
+
+    router = ModelRouter(cache_dir=tmp_path, budget=10)
+    key = make_cache_key("planner", "gemini-2.5-flash", "Sys", "Input")
+    router.cache.set(key, {"step": 1})
+
+    _, record = router.call_json(
+        "planner", "Sys", "Input", run_id="R-COMMIT", conn=conn
+    )
+    conn.close()
+
+    reopened = connect(db_path)
+    try:
+        row = reopened.execute(
+            "SELECT llmCallId FROM llmCalls WHERE llmCallId = ?", (record.llmCallId,)
+        ).fetchone()
+        assert row is not None
+    finally:
+        reopened.close()
 
 
 def test_router_exhausts_budget(tmp_path):

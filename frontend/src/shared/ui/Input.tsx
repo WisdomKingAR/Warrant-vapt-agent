@@ -37,7 +37,6 @@ export function Input({
     background: disabled ? "var(--color-surface)" : "var(--color-bg)",
     border: `var(--border-width) solid ${hasError ? "var(--color-bad)" : "var(--color-border)"}`,
     borderRadius: "var(--radius)",
-    outline: "none",
     cursor: disabled ? "not-allowed" : "text",
     opacity: disabled ? 0.65 : 1,
     boxSizing: "border-box",

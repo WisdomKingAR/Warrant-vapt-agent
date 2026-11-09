@@ -14,6 +14,7 @@ from app.features.dedupe.schemas import make_dedupe_key, merge_findings
 from app.features.evidence.service import check_finding
 from app.features.findings.service import count_findings, get_finding, store_finding
 from app.features.gateway.service import ActionGate
+from app.features.scope.api import check_target
 from app.features.approvals.service import ApprovalQueue
 from app.features.planner.api import PlannerInput, get_next_proposal
 from app.features.risk.schemas import compute_priority
@@ -39,7 +40,7 @@ def build_run_state(conn: sqlite3.Connection, run_id: str, scope_id: str) -> Pla
     try:
         from app.features.gateway.service import PROFILES
         for tool in allowed_tools:
-            profiles[tool] = [p for p in PROFILES if p.startswith(tool.lower())]
+            profiles[tool] = list(PROFILES.get(tool, {}).keys())
     except Exception:
         profiles = {t: [] for t in allowed_tools}
 
@@ -67,6 +68,7 @@ def build_run_state(conn: sqlite3.Connection, run_id: str, scope_id: str) -> Pla
             "title": f["title"],
             "severity": f["severity"],
             "asset": {"host": f["assetHost"], "port": f["assetPort"]},
+            "service": f["assetProtocol"] or "",
             "status": f["status"],
         }
         for f in findings_rows
@@ -77,7 +79,8 @@ def build_run_state(conn: sqlite3.Connection, run_id: str, scope_id: str) -> Pla
     for f in findings_rows:
         key = f"{f['assetHost']}:{f['assetPort']}"
         if key not in seen:
-            seen[key] = {"id": f["findingId"], "host": f["assetHost"], "port": f["assetPort"]}
+            seen[key] = {"id": f["findingId"], "host": f["assetHost"],
+                         "port": f["assetPort"], "service": f["assetProtocol"] or ""}
     inventory = list(seen.values())
 
     # Count LLM calls for this run to compute budget remaining
@@ -175,9 +178,20 @@ def run_loop(
             adapter_findings = result.get("findings") or []
             for raw_f in adapter_findings:
                 try:
+                    asset = raw_f.get("asset") or {}
+                    host = asset.get("host") or asset.get("url")
+                    decision = check_target(conn, scope_id, host or "")
+                    if decision["decision"] != "ALLOW":
+                        record_entry(conn, actor="findings", event="findingOutOfScope",
+                                     payload={"runId": run_id, "host": host,
+                                              "reason": decision["decisionReason"]})
+                        continue
                     stored = store_finding(conn, raw_f)
                     fid = stored["findingId"]
-                    check_result = check_finding(conn, fid)
+                    check_result = check_finding(
+                        conn, fid,
+                        inventory=[{"host": host, "port": asset.get("port")}],
+                    )
                     event = "findingRejected" if not check_result["passed"] else "findingCreated"
                     if sink:
                         sink.emit({"type": event, "findingId": fid,

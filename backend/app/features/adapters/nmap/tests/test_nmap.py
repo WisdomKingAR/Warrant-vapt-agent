@@ -42,9 +42,12 @@ def test_parser_discovery_fixture():
     assert port_finding["asset"]["port"] == 80
     assert port_finding["severity"] == "info"
     assert "192.168.1.1" in port_finding["title"]
-    # Evidence excerpt must contain banner verbatim for rule 1 of evidence checker.
-    assert port_finding["evidence"][0]["excerpt"] == port_finding["observation"]
+    # Evidence quotes raw XML; analyst-facing observation remains the parsed banner.
+    assert port_finding["evidence"][0]["excerpt"] in xml
+    assert port_finding["evidence"][0]["excerpt"] != port_finding["observation"]
     assert port_finding["evidence"][0]["sha256"] == "abc123"
+    host_finding = next(f for f in findings if f["asset"]["host"] == "192.168.1.10")
+    assert host_finding["evidence"][0]["excerpt"] in xml
 
 
 def test_parser_service_fixture():
@@ -67,6 +70,7 @@ def test_parser_service_fixture():
         assert f["runId"] == "R002"
         assert len(f["evidence"]) == 1
         assert f["evidence"][0]["sha256"] == "def456"
+        assert f["evidence"][0]["excerpt"] in xml
         assert f["sources"][0]["tool"] == "nmap"
 
 

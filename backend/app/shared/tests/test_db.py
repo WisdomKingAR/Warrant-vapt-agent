@@ -10,12 +10,13 @@ from app.shared.db import TABLE_NAMES, connect, create_tables
 EXPECTED_TABLES = {
     "scopes", "runs", "actions", "rawOutputs",
     "findings", "evidence", "approvals", "auditEntries", "llmCalls",
+    "debateResults", "nvdCache",
 }
 
 
 def test_table_names_match_the_architecture_state_list():
     assert set(TABLE_NAMES) == EXPECTED_TABLES
-    assert len(TABLE_NAMES) == 9
+    assert len(TABLE_NAMES) == 11
 
 
 def test_create_tables_makes_all_nine_tables(tmp_path):

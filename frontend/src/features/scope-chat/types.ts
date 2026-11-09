@@ -9,6 +9,7 @@ export interface Scope {
 export interface CheckResult {
   target: string;
   decision: "ALLOW" | "DENY";
-  reason: string;
+  decisionReason: string;
+  resolvedAddresses?: string[];
 }
 

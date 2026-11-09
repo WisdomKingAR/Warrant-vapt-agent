@@ -134,3 +134,18 @@ def test_generate_report_html_contains_run_id(conn, seeded_run, tmp_path, monkey
     from pathlib import Path
     content = Path(result["htmlPath"]).read_text(encoding="utf-8")
     assert seeded_run in content, f"run_id {seeded_run!r} not found in rendered HTML"
+
+
+def test_pdf_endpoint_returns_documented_503_when_renderer_is_unavailable(monkeypatch):
+    from fastapi import HTTPException
+    from app.features.reports import router
+
+    monkeypatch.setitem(router._REPORT_INDEX, "RPT-TEST", {
+        "htmlPath": "missing.html", "pdfPath": None,
+        "pdfError": "PDF export is unavailable on this host.",
+    })
+    with pytest.raises(HTTPException) as exc:
+        router.get_report_pdf("RPT-TEST").send(None)
+
+    assert exc.value.status_code == 503
+    assert exc.value.detail["error"] == "pdfUnavailable"

@@ -1,11 +1,26 @@
 "use client";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Drawer } from "@/shared/ui/Drawer";
 import { CodeBlock } from "@/shared/ui/CodeBlock";
+import { Button } from "@/shared/ui/Button";
+import { Banner } from "@/shared/ui/Banner";
+import { runDebate } from "./api";
+import type { DebateResult } from "./api";
 import type { Finding } from "./types";
 
 export function EvidenceDrawer({ finding, open, onClose }: { finding: Finding | null; open: boolean; onClose: () => void }) {
+  const [debate, setDebate] = useState<DebateResult | null>(null);
+  const [debateLoading, setDebateLoading] = useState(false);
+  const [debateError, setDebateError] = useState<string | null>(null);
+  useEffect(() => { setDebate(null); setDebateError(null); }, [finding?.findingId]);
   if (!finding) return null;
+  const findingId = finding.findingId;
+  async function startDebate() {
+    setDebateLoading(true); setDebateError(null);
+    try { setDebate(await runDebate(findingId)); }
+    catch (e) { setDebateError(String(e)); }
+    finally { setDebateLoading(false); }
+  }
   return (
     <Drawer open={open} onClose={onClose} title={finding.title}>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
@@ -32,8 +47,27 @@ export function EvidenceDrawer({ finding, open, onClose }: { finding: Finding | 
             </pre>
           </section>
         )}
+
+        {(["high", "critical"].includes(finding.severity) && finding.status !== "rejected") && (
+          <section>
+            <h4 style={{ marginBottom: "var(--space-2)" }}>Finding debate</h4>
+            <p className="page-note">A one round REPLAY review weighs the claim against possible refutation.</p>
+            {!debate && <Button variant="secondary" loading={debateLoading} onClick={startDebate}>Run debate</Button>}
+            {debateError && <div role="alert"><Banner variant="error" message={debateError} /></div>}
+            {debate && <div aria-live="polite" style={{ display: "grid", gap: "var(--space-3)" }}>
+              <p><strong>Final status:</strong> {debate.final.status} <BadgeMode mode={debate.mode} /></p>
+              <p><strong>Thesis</strong><br />{debate.thesis.claim}</p>
+              <p><strong>Antithesis · {debate.antithesis.verdict}</strong><br />{debate.antithesis.note}</p>
+              {debate.final.uncertaintyNote && <p><strong>Uncertainty:</strong> {debate.final.uncertaintyNote}</p>}
+            </div>}
+          </section>
+        )}
       </div>
     </Drawer>
   );
+}
+
+function BadgeMode({ mode }: { mode: string }) {
+  return <span style={{ marginLeft: "var(--space-2)", color: "var(--color-mode-replay)", fontSize: "var(--font-size-sm)" }}>{mode}</span>;
 }
 

@@ -85,6 +85,34 @@ def test_hostname_resolving_inside_scope_is_allowed(conn):
     assert result["decision"] == "ALLOW"
 
 
+def test_registered_hostname_is_valid_scope(conn):
+    scope = make_scope(conn, targets=("host.example.test",))
+    result = scope_service.check_target(
+        conn, scope["scopeId"], "HOST.EXAMPLE.TEST.", resolver=RESOLVER_OUT
+    )
+    assert result["decision"] == "ALLOW"
+
+
+def test_registered_hostname_exclusion_wins(conn):
+    scope = make_scope(
+        conn, targets=("192.0.2.0/24",), exclusions=("host.example.test",)
+    )
+    result = scope_service.check_target(
+        conn, scope["scopeId"], "host.example.test", resolver=RESOLVER_IN
+    )
+    assert result["decision"] == "DENY"
+    assert result["decisionReason"] == "excluded"
+
+
+def test_empty_dns_response_is_denied(conn):
+    scope = make_scope(conn)
+    result = scope_service.check_target(
+        conn, scope["scopeId"], "host.example.test", resolver=lambda _: []
+    )
+    assert result["decision"] == "DENY"
+    assert result["decisionReason"] == "unresolvableHost"
+
+
 def test_if_any_resolved_address_is_out_of_scope_the_whole_target_is_denied(conn):
     scope = make_scope(conn)
     result = scope_service.check_target(

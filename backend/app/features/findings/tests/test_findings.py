@@ -47,6 +47,17 @@ def test_minimal_synthetic_finding_stores_suspected(conn):
     assert row["sources"][0]["tool"] == "zap"
 
 
+def test_evidence_ids_remain_unique_across_findings(conn):
+    first = findings.store_finding(conn, sample())
+    second = findings.store_finding(conn, sample(title="Another synthetic finding"))
+
+    first_evidence = findings.get_finding(conn, first["findingId"])["evidence"][0]["evidenceId"]
+    second_evidence = findings.get_finding(conn, second["findingId"])["evidence"][0]["evidenceId"]
+
+    assert first_evidence != second_evidence
+    assert conn.execute("SELECT COUNT(DISTINCT evidenceId) FROM evidence").fetchone()[0] == 2
+
+
 def test_missing_required_fields_are_rejected(conn):
     for drop in ("title", "asset", "sources", "evidence"):
         body = sample()

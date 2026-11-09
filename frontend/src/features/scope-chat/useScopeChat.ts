@@ -2,8 +2,10 @@
 import { useState, useCallback } from "react";
 import { postScope, checkTarget } from "./api";
 import type { Scope, CheckResult } from "./types";
+import { useScope } from "@/app/providers";
 
 export function useScopeChat() {
+  const { setScopeId } = useScope();
   const [scope, setScope] = useState<Scope | null>(null);
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -14,6 +16,7 @@ export function useScopeChat() {
     try {
       const s = await postScope({ targets, exclusions, allowedTools, assetImpact: {}, rateLimits: {} });
       setScope(s);
+      setScopeId(s.scopeId);
     } catch (e) { setError(String(e)); }
     finally { setLoading(false); }
   }, []);

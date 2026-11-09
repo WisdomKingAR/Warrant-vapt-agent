@@ -14,6 +14,7 @@ registration itself was authorized; that limitation is stated in docs/07.
 
 import ipaddress
 import json
+import re
 import socket
 import sqlite3
 
@@ -22,6 +23,27 @@ from app.shared.clock import utc_now_string
 from app.shared.ids import make_id
 
 Resolver = object
+_HOSTNAME_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def _normalize_scope_entry(entry: str) -> str:
+    value = entry.strip()
+    try:
+        return str(ipaddress.ip_network(value, strict=False))
+    except ValueError:
+        hostname = value.rstrip(".").lower()
+        if (len(hostname) > 253 or not hostname
+                or any(not _HOSTNAME_LABEL.fullmatch(label) for label in hostname.split("."))):
+            raise ValueError(f"invalid scope target: {entry}")
+        return hostname
+
+
+def _is_network(entry: str) -> bool:
+    try:
+        ipaddress.ip_network(entry, strict=False)
+        return True
+    except ValueError:
+        return False
 
 
 def _default_resolver(hostname: str) -> list:
@@ -46,11 +68,8 @@ def register_scope(
 ) -> dict:
     if not targets:
         raise ValueError("scope needs at least one target")
-    target_list = list(targets)
-    exclusion_list = list(exclusions)
-    # Real CIDR math, validated here so a wrong scope fails early.
-    for entry in target_list + exclusion_list:
-        ipaddress.ip_network(entry, strict=False)
+    target_list = [_normalize_scope_entry(entry) for entry in targets]
+    exclusion_list = [_normalize_scope_entry(entry) for entry in exclusions]
     scope_id = make_id("S", 1)  # single scope in P0, widened later if needed
     row = conn.execute("SELECT COUNT(*) AS n FROM scopes").fetchone()
     if row["n"]:
@@ -97,15 +116,15 @@ def get_scope(conn: sqlite3.Connection, scope_id: str) -> dict:
 
 
 def _in_scope_networks(scope: dict) -> list:
-    return [ipaddress.ip_network(t, strict=False) for t in scope["targets"]]
+    return [ipaddress.ip_network(t, strict=False) for t in scope["targets"] if _is_network(t)]
 
 
 def _excluded_networks(scope: dict) -> list:
-    return [ipaddress.ip_network(e, strict=False) for e in scope["exclusions"]]
+    return [ipaddress.ip_network(e, strict=False) for e in scope["exclusions"] if _is_network(e)]
 
 
 def _contained(addresses: list, networks: list) -> bool:
-    return all(
+    return bool(addresses) and all(
         any(ipaddress.ip_address(a) in net for net in networks) for a in addresses
     )
 
@@ -120,6 +139,7 @@ def check_target(
     scope = scope_record(conn, scope_id)
     include_nets = _in_scope_networks(scope)
     exclude_nets = _excluded_networks(scope)
+    normalized_target = target.strip().rstrip(".").lower()
     try:
         addresses = [str(ipaddress.ip_address(target))]
         is_literal = True
@@ -127,11 +147,27 @@ def check_target(
         addresses = [str(a) for a in resolver(target)]
         is_literal = False
 
+    if not addresses:
+        return {"decision": "DENY", "decisionReason": "unresolvableHost",
+                "resolvedAddresses": []}
+
     resolved = addresses if is_literal else addresses
+    target_hosts = {entry for entry in scope["targets"] if not _is_network(entry)}
+    excluded_hosts = {entry for entry in scope["exclusions"] if not _is_network(entry)}
     if any(ipaddress.ip_address(a) in net for a in resolved for net in exclude_nets):
         return {"decision": "DENY", "decisionReason": "excluded",
                 "resolvedAddresses": resolved}
-    if not _contained(resolved, include_nets):
+    excluded_addresses = set()
+    if normalized_target not in excluded_hosts:
+        for host in excluded_hosts:
+            try:
+                excluded_addresses.update(str(address) for address in resolver(host))
+            except OSError:
+                continue
+    if normalized_target in excluded_hosts or set(resolved) & excluded_addresses:
+        return {"decision": "DENY", "decisionReason": "excluded",
+                "resolvedAddresses": resolved}
+    if normalized_target not in target_hosts and not _contained(resolved, include_nets):
         return {"decision": "DENY", "decisionReason": "outOfScope",
                 "resolvedAddresses": resolved}
     return {"decision": "ALLOW", "decisionReason": "inScope",

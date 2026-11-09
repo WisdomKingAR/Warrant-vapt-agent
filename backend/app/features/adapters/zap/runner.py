@@ -48,7 +48,13 @@ def run_zap_scan(action: Dict[str, Any], fixture_dir: str = "") -> Dict[str, Any
         return {"status": "failed", "error": f"unknown profile: {profile}",
                 "rawFilePath": None, "sha256": None, "findings": []}
 
-    resolved_fixture_dir = fixture_dir or os.environ.get("ZAP_FIXTURE_DIR", "")
+    requested_fixtures = fixture_dir or os.environ.get("ZAP_FIXTURE_DIR", "")
+    if action.get("mode") == "REPLAY":
+        resolved_fixture_dir = requested_fixtures or str(Path(__file__).resolve().parents[5] / "fixtures")
+    elif action.get("mode") == "LIVE":
+        resolved_fixture_dir = fixture_dir
+    else:
+        resolved_fixture_dir = requested_fixtures
     if resolved_fixture_dir:
         return _replay_from_fixture(resolved_fixture_dir, profile, run_id, action_id)
 

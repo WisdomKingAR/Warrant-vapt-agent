@@ -1,18 +1,26 @@
 # Warrant backend
 
-The FastAPI application. Nothing here is implemented yet beyond the step 1.1 health route; see docs/12-implementation-plan.md for the build order.
+FastAPI API for scope registration, gated runs, findings, evidence, approvals, reports, imports, debates, and integration status. `docs/12-implementation-plan.md` records verified behavior and current limits.
 
-Structure, per docs/12 section 2:
+## Start locally
 
-    backend/app/shared        config, database connection, ids, hashing, clock, error format
-    backend/app/features      one folder per feature, each owning api.py, router.py, service.py, schemas.py and tests
+From the repository root in PowerShell:
 
-Feature dependency direction is one way. Read docs/12-implementation-plan.md section 2 before importing across features.
+```powershell
+cd backend
+py -3.11 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+$env:LLM_MODE = "REPLAY"
+python -m uvicorn app.main:app --reload --port 8000
+```
 
-Run locally while building:
+The API prints the human approval token at startup. Open `http://127.0.0.1:8000/health` to check readiness. Set `DB_PATH` before starting if the default `warrant.db` is not the desired database. The repository's untracked local database is user data and must not be deleted or replaced.
 
-    backend/.venv/Scripts/python -m uvicorn app.main:app --app-dir backend --port 8000
+## Tests
 
-Then open http://127.0.0.1:8000/health.
+```powershell
+python -m pytest -q
+```
 
-Docker compose and the lab arrival later; see docs/03-tech-stack.md section 3.
+Tests use isolated databases. See the implementation plan for environment-specific checks that cannot run on some Windows sandboxes.

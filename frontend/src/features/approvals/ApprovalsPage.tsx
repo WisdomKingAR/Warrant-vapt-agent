@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 import { Banner } from "@/shared/ui/Banner";
@@ -14,7 +14,7 @@ function TokenEntry() {
   const [val, setVal] = useState("");
   return (
     <div style={{ maxWidth: 360 }}>
-      <p style={{ marginBottom: "var(--space-3)", color: "var(--color-text-muted)" }}>Enter the human token printed to the backend terminal.</p>
+      <p style={{ marginBottom: "var(--space-3)", color: "var(--color-text-muted)" }}>Enter the human approval token printed by the backend. It stays in this browser session.</p>
       <Input label="Human token" value={val} onChange={setVal} type="password" placeholder="Paste token here" />
       <div style={{ marginTop: "var(--space-3)" }}>
         <Button variant="primary" disabled={!val.trim()} onClick={() => setToken(val.trim())}>Submit</Button>
@@ -27,27 +27,31 @@ export function ApprovalsPage() {
   const { token } = useApprovalToken();
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  async function load() {
-    try { const r = await getApprovals(); setApprovals(r.approvals); }
-    catch (e) { setError(String(e)); }
-  }
+  const load = useCallback(async () => {
+    setLoading(true);
+    try { const r = await getApprovals(); setApprovals(r.approvals); setError(null); }
+    catch (e) { setError(`Could not load approval requests. ${String(e)}`); }
+    finally { setLoading(false); }
+  }, []);
 
-  useEffect(() => { if (token) { load(); const t = setInterval(load, 5000); return () => clearInterval(t); } }, [token]);
+  useEffect(() => { if (token) { void load(); const t = setInterval(() => void load(), 5000); return () => clearInterval(t); } }, [token, load]);
 
   if (!token) return (
     <div>
-      <h2 style={{ fontSize: "var(--font-size-lg)", marginBottom: "var(--space-4)" }}>Approvals</h2>
+      <h1 className="screen-heading">Human approvals</h1>
+      <p className="page-note">Held actions wait here for a human decision and a reason.</p>
       <TokenEntry />
     </div>
   );
 
-  const pending = approvals.filter(a => a.status === "held");
+  const pending = approvals.filter(a => a.decision === null);
   return (
     <div>
-      <h2 style={{ fontSize: "var(--font-size-lg)", marginBottom: "var(--space-4)" }}>Approvals</h2>
-      {error && <Banner variant="error" message={error} />}
-      {pending.length === 0 ? <EmptyState message="No held actions." /> : pending.map(a => (
+      <h1 className="screen-heading">Human approvals</h1>
+      {error && <div role="alert"><Banner variant="disconnected" message={error} /></div>}
+      {loading && approvals.length === 0 ? <EmptyState message="Loading held actions" /> : pending.length === 0 ? <EmptyState message="No actions are waiting" detail="Held actions will appear here when a tool request needs review." /> : pending.map(a => (
         <ApprovalCard key={a.approvalId} approval={a} onDecided={load} />
       ))}
     </div>

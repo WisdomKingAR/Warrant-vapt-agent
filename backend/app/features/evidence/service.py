@@ -28,6 +28,7 @@ import sqlite3
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.features.findings.api import get_finding, raw_excerpt
+from app.features.llm.nvd import lookup_cve
 from app.features.evidence.schemas import validate_evidence as schema_validate_evidence
 from app.shared.clock import utc_now_string
 from app.shared.hashing import sha256_hex
@@ -74,6 +75,7 @@ def check_finding(
         return {"passed": False, "rejectionReason": reason, "flags": flags}
 
     _strip_unverified_cves(conn, finding, raw_contents, flags)
+    _enrich_verified_cves(conn, finding, raw_contents)
     return {"passed": True, "rejectionReason": None, "flags": flags}
 
 
@@ -199,6 +201,31 @@ def _strip_unverified_cves(
             "UPDATE findings SET cve = ?, lastSeen = ? WHERE findingId = ?",
             (json.dumps(kept), utc_now_string(), finding.get("findingId")),
         )
+        conn.commit()
+
+
+def _enrich_verified_cves(
+    conn: sqlite3.Connection, finding: dict, raw_contents: Dict[str, str]
+) -> None:
+    for item in finding.get("cve", []) or []:
+        cve_id = item.get("id") if isinstance(item, dict) else str(item)
+        origin = item.get("origin") if isinstance(item, dict) else "rawToolOutput"
+        if origin != "rawToolOutput" or not cve_id:
+            continue
+        if not any(cve_id in content for content in raw_contents.values()):
+            continue
+        result = lookup_cve(cve_id, conn=conn)
+        if result is None:
+            conn.execute(
+                "UPDATE findings SET evidenceNotes = ? WHERE findingId = ?",
+                ("NVD lookup unavailable, tool severity retained", finding["findingId"]),
+            )
+        else:
+            conn.execute(
+                "UPDATE findings SET nvdCvssScore = ?, nvdDescription = ?, evidenceNotes = NULL "
+                "WHERE findingId = ?",
+                (result.get("cvssScore"), result.get("description"), finding["findingId"]),
+            )
         conn.commit()
 
 

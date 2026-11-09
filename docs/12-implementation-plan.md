@@ -33,7 +33,7 @@ If the thin slice is not working by midday 5 Nov, cut in this order: frontend po
 warrant-vapt-agent/
   README.md                             DONE
   docs/                                 15 documents, all written
-  lab/                                  docker compose (not tested, Docker not in env)
+  lab/                                  docker compose (not tested; Docker CLI present, daemon unavailable)
   fixtures/                             nmap/zap/nikto fixtures + llm_cache seeded
   tools/
     seed_llm_cache.py                   DONE
@@ -41,7 +41,7 @@ warrant-vapt-agent/
     app/
       main.py                           DONE (all routers mounted, CORS, rate limiting, WebSocket, lifespan)
       shared/
-        db.py                           DONE (connect, create_tables, get_conn, 9 tables)
+        db.py                           DONE (connect, create_tables, get_conn, 11 tables, idempotent migrations)
         ids.py                          DONE
         hashing.py                      DONE
         clock.py                        DONE
@@ -58,13 +58,13 @@ warrant-vapt-agent/
           nmap/                         DONE (profiles, parser, runner, api, 7 tests)
           zap/                          DONE (profiles, parser, runner, api, 10 tests)
           nikto/                        DONE (profiles, parser, runner, api, 9 tests)
-          imports/                      PLANNED (P1: OpenVAS, Nessus, Burp)
+          imports/                      DONE (Greenbone/OpenVAS, Nessus, Burp XML; scoped IMPORT ingestion)
         findings/                       DONE (schemas, service, api, router, tests)
         evidence/                       DONE (schemas, service, api, router, tests)
         dedupe/                         DONE (schemas, tests)
         risk/                           DONE (schemas, tests)
-        debate/                         PARTIAL (schemas, service, api done; __init__.py fixed; tests written; no router, no DB integration)
-        reports/                        DONE (service, renderer, router, templates/report.html.j2, tests; jinja2 installed 4 Nov)
+        debate/                         DONE (routes, persistence, REPLAY service, report integration)
+        reports/                        DONE (HTML; PDF when native renderer is available, otherwise 503 with print fallback)
         integrations/                   DONE (static matrix, router)
   frontend/
     src/
@@ -103,31 +103,22 @@ warrant-vapt-agent/
 
 ---
 
-## 3. What is verified working (144 tests pass)
+## 3. Verification status
 
-VERIFIED as of 4 Nov 2026 morning, before jinja2 install.
+Current verification on 4 Nov 2026:
 
-| Feature | Tests | Result |
-|---|---|---|
-| scope | 5 | pass |
-| gateway (gate + taint) | 12 | pass |
-| approvals | 8 | pass |
-| audit chain | 10 | pass |
-| llm (router, replay, redaction) | 15 | pass |
-| planner | 9 | pass |
-| adapters/nmap | 7 | pass |
-| adapters/zap | 10 | pass |
-| adapters/nikto | 9 | pass |
-| findings | 11 | pass |
-| evidence | 9 | pass |
-| dedupe | 5 | pass |
-| risk | 7 | pass |
-| runs (loop + service) | 12 | pass |
-| integration tests (test_api_integration.py) | 8 | FAIL (jinja2 missing at run time — now installed) |
-| reports tests | 6 | FAIL (jinja2 missing at run time — now installed) |
-| debate tests | 10 | FAIL (debate __init__.py imported wrong name — now fixed) |
-
-Expected result after fixes: 144 + 24 new tests pass, integration tests pass.
+| Check | Result |
+|---|---|
+| Backend unit and feature suite, excluding `app/tests/test_api_integration.py` | 192 passed |
+| HTTP TestClient integration module | Not verified in this Windows sandbox. Its TestClient startup blocks while creating a Proactor socket pair. |
+| API import and OpenAPI path discovery | Passed. Scope, runs, findings, reports, debate and import paths are registered. |
+| Frontend TypeScript check | Passed with `npx tsc --noEmit` |
+| Frontend production build | Passed. All five pages were generated. |
+| Isolated REPLAY workflow | Passed from scope registration through Nmap fixture execution and HTML report generation. Out of scope fixture host was excluded and logged. |
+| Fixture based import tests | Greenbone/OpenVAS, Nessus and Burp parsers and scoped ingestion passed. Oversize and malformed upload status tests passed. |
+| NVD tests | Fixture cache, cache hit, missing fixture and severity preservation passed. No live NVD request made. |
+| Docker lab and live scanners | Not run. Docker CLI is installed, but the Docker Desktop Linux daemon is not running. |
+| Evaluation measurements | Not yet measured. |
 
 ---
 
@@ -137,41 +128,38 @@ Expected result after fixes: 144 + 24 new tests pass, integration tests pass.
 
 | Item | File(s) | What to do |
 |---|---|---|
-| Verify all tests pass | backend/ | Run pytest after debate __init__.py fix and jinja2 install. Target 168+ pass, 0 fail. |
-| TypeScript compile | frontend/ | Run npx tsc --noEmit. Fix any errors. The EIO sandbox error is a sandbox issue; run outside sandbox. |
-| Frontend dev server | frontend/ | Run next dev outside sandbox. Navigate all 5 pages. No red console errors. |
-| Verify app routes load | backend/ | python -c "from app.main import app; print(list(app.openapi()['paths'].keys()))". All 12 expected routes present. |
-| End-to-end smoke test | both | Register scope via UI, start REPLAY run, see actions in Run page, check findings. |
+| Backend unit and feature suite | backend/ | 192 pass excluding HTTP TestClient integration module, which is blocked by Windows sandbox socket initialization. |
+| TypeScript and production build | frontend/ | `npx tsc --noEmit` and `npm run build` pass. |
+| API route discovery | backend/ | OpenAPI import confirms the expected feature routes are registered. |
+| REPLAY smoke workflow | backend/ | Isolated fixture run from scope registration through HTML report generation passes. Browser UI exercise is blocked by local socket restrictions. |
 
 ### PRIORITY 2 — Thin gate items (complete by end of 4 Nov)
 
 | Item | Status | What to do |
 |---|---|---|
-| Debate router | PLANNED | Add GET /api/debate/{findingId} and POST /api/debate/{findingId}/run. Wire into main.py. Add to rate limits. |
-| Debate DB integration | PLANNED | Store DebateResult in DB (new table or JSON column on findings). Needed for report section 5. |
-| Report section: debate results | PARTIAL | report.html.j2 shows aiInference but not thesis/antithesis split. Add if debate result available. |
-| WeasyPrint PDF | PLANNED (optional for gate) | pip install weasyprint. Uncomment pdf_bytes in renderer.py. Add /api/reports/{id}/pdf route. |
-| Integration tests | PARTIAL | 8 tests fail because jinja2 was missing. After jinja2 install, re-run. Fix any remaining failures. |
+| Debate routes and persistence | DONE | GET and POST routes store one REPLAY debate per eligible finding; report includes the saved result. |
+| PDF export | PARTIAL, host dependent | Endpoint returns documented 503 when native WeasyPrint libraries are absent. HTML report and browser print fallback remain available. |
+| HTTP integration tests | PARTIAL | TestClient cannot initialize its Windows socket pair in this sandbox. Unit and direct route regression tests pass. |
 
 ### PRIORITY 3 — P1 work (5 to 6 Nov)
 
 | Item | Docs ref | What to do |
 |---|---|---|
-| Prompt injection demo (8.1) | docs/10 section 3 | Plant hostile banner in lab. Run A (unprotected) vs B (protected). Record result honestly. Label LIVE or REPLAY. |
-| Debate agents full round (8.2) | docs/04 section 4 | Debate service is built. Add router. Add DB storage. Add LLM cache entries for REPLAY. Test one full round. |
-| Adaptive replanning (8.3) | docs/04 section 5 | Extend planner/service.py to use findings and actions history to choose follow-up scans differently. |
-| Import adapters (8.4) | docs/05 section 6 | Greenbone XML, Nessus XML, Burp XML parsers. Labelled IMPORT. Parse public sample files. |
-| NVD CVE enrichment (8.5) | docs/05 section 7 | Validate CVE ids against NVD API. Cache results. Lookup failure leaves tool data intact. |
+| Prompt injection protection | PARTIAL | Run-scoped taint registration and gateway blocking are fixture-tested. Live hostile-banner demonstration is unverified because the Docker daemon is unavailable. |
+| Debate route, persistence and report integration | DONE | Route and storage implemented. Full three-role REPLAY depends on matching cache fixtures. |
+| Adaptive replanning | DONE | Planner receives sanitized inventory, findings and action history; follow-up profiles come from currently permitted tools and profiles. |
+| Import adapters | DONE | Three XML formats, upload size limit, malformed-file rejection and scope checks are covered by fixtures. |
+| NVD enrichment | DONE | Optional lookup, cache and failure-tolerant evidence notes are covered by fixtures. Live requests are unverified. |
 
 ### PRIORITY 4 — Submission pack (6 to 7 Nov)
 
 | Item | Status | What to do |
 |---|---|---|
 | Sample PDF report | PLANNED | Run one REPLAY scan on practice target. Download report. Keep PDF as sample. |
-| Integration matrix final | PARTIAL | Update integrations/router.py with real VERIFIED status after end-to-end run. |
+| Integration matrix | PARTIAL | Fixture and test status is current. Live scanner rows remain explicitly unverified. |
 | PPT (10 slides) | PLANNED | Follow docs/11 section 6 outline: title, problem, solution flow, architecture, demo stills, evaluation, safety, limitations, next steps, submission. |
 | Demo video (~4 min) | PLANNED | Follow docs/10 section 4 script. Show LIVE badge for live tools, REPLAY badge for LLM. State which is which on camera. |
-| Clean clone test | PLANNED | Clone to temp dir. Run setup. Verify frontend builds and backend starts. Fix any broken import or missing file. |
+| Clean setup check | PARTIAL | Added the missing pinned `backend/requirements.txt`; clean installation was not run because network access is restricted. |
 | Secrets scan | PLANNED | grep -r "api_key\|sk-\|GEMINI_API" backend frontend before every push. |
 | README final | PARTIAL | README.md exists. Update sections 3 and 4 (what works now vs planned) after end-to-end run. |
 
@@ -183,11 +171,11 @@ Expected result after fixes: 144 + 24 new tests pass, integration tests pass.
 |---|---|---|---|
 | jinja2 not installed | pip OSError in sandbox | Installed 4 Nov via bypass (jinja2 3.1.6, MarkupSafe 3.0.4) | FIXED |
 | debate __init__.py imports wrong name (run_debate) | Copy error | Fixed to import debate_finding from api.py | FIXED |
-| TypeScript EIO error in sandbox | Sandbox I/O restriction | Run npx tsc outside sandbox | KNOWN LIMITATION |
-| Docker not installed | Environment | Docker needed for lab targets (ZAP, Nikto containers). Backend parsers tested against fixture files only. | BLOCKER for live scan |
-| WeasyPrint not installed | Not added to requirements | Optional for gate. Install manually if PDF needed before gate. | PLANNED |
+| TypeScript EIO error in sandbox | Earlier sandbox I/O restriction | `npx tsc --noEmit` now passes in this workspace | RESOLVED |
+| Docker Desktop Linux daemon not running | Environment | The CLI exists, but lab containers and live scans were not started. Backend parsers are fixture-tested. | BLOCKER for live scan |
+| PDF native libraries unavailable | WeasyPrint GTK dependency unavailable on this Windows host | HTML remains available; PDF endpoint returns 503 with browser print fallback | ENVIRONMENT LIMITATION |
 | LLM keys not confirmed | No .env file checked | LLM_MODE defaults to REPLAY. All planner tests pass in REPLAY. Live LLM calls need GEMINI_API_KEY env var. | PARTIAL |
-| Integration tests use module cache | sys.modules cleared per test | Works with tmp_path DB file. Re-run after jinja2 fix to confirm. | NEEDS RERUN |
+| HTTP integration module cannot start in this Windows sandbox | TestClient Proactor socket-pair initialization blocks before requests run | Direct route tests and the isolated REPLAY workflow pass; rerun HTTP integration tests on a host that permits socket initialization. | ENVIRONMENT LIMITATION |
 
 ---
 
@@ -237,15 +225,12 @@ No secrets in code, logs, prompts or commits. All keys go in a .env file exclude
 
 ---
 
-## 9. Not implemented (honest list as of 4 Nov 2026)
+## 9. Remaining limitations as of 4 Nov 2026
 
-- Debate router and DB storage (service and schemas built, no HTTP route).
-- WeasyPrint PDF rendering (Jinja2 HTML done, PDF planned).
-- Import adapters: OpenVAS, Nessus, Burp (P1, not started).
-- NVD CVE enrichment (P1, not started).
-- Prompt injection demo (P1, not started).
-- Adaptive replanning with run memory (P1, not started).
-- Lab environment (Docker not installed, Nmap, ZAP, Nikto not run live).
-- Evaluation numbers (not measured, no live scan run).
-- PPT, demo video, sample PDF (submission items, not done).
-- TypeScript compile verified (EIO sandbox error, needs run outside sandbox).
+- Live prompt-injection demonstration is unverified because the Docker daemon is unavailable. Run-scoped taint registration and gateway blocking are tested.
+- Native WeasyPrint PDF generation is unavailable on this host. Open the generated HTML report and use browser print to PDF.
+- Live scanner and live NVD runs were not performed.
+- Evaluation measurements are not yet measured against a reference subset.
+- Full HTTP TestClient integration tests and browser UI exercise are blocked by sandbox socket restrictions.
+- Clean dependency installation was not run because network access is restricted; the pinned backend requirements file is present.
+- PPT, demo video, and submission actions are outside this implementation task.

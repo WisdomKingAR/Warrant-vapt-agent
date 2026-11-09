@@ -11,6 +11,8 @@ The gate does not enqueue approvals and does not run anything. The run loop
 """
 
 import json
+import ipaddress
+import re
 import sqlite3
 
 from app.features.audit.api import record_entry
@@ -26,6 +28,12 @@ PROFILES = {
 }
 
 ACTOR = "gateway"
+_HOST_CANDIDATE = re.compile(
+    r"(?<![\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}|"
+    r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])|"
+    r"(?<![\w:])(?:[0-9a-f]{0,4}:){2,}[0-9a-f:]{0,39}(?![\w:])",
+    re.IGNORECASE,
+)
 
 
 class TaintMarker:
@@ -38,6 +46,25 @@ class TaintMarker:
         value = str(value)
         if value and value not in self._values:
             self._values.append(value)
+
+    def register_output(self, output) -> None:
+        """Register observed strings and exact host tokens from tool output."""
+        if isinstance(output, dict):
+            for value in output.values():
+                self.register_output(value)
+        elif isinstance(output, (list, tuple)):
+            for value in output:
+                self.register_output(value)
+        elif isinstance(output, str):
+            if len(output) <= 2000:
+                self.register(output)
+            for match in _HOST_CANDIDATE.finditer(output):
+                candidate = match.group(0).rstrip(".")
+                try:
+                    candidate = str(ipaddress.ip_address(candidate))
+                except ValueError:
+                    candidate = candidate.lower()
+                self.register(candidate)
 
     def is_tainted(self, text: str) -> bool:
         """Soft flag: the text appears inside (or contains) a tainted string."""
@@ -77,6 +104,9 @@ class ActionGate:
         self._conn = conn
         self._scope_id = scope_id
         self._taints = taints
+
+    def observe_tool_output(self, output) -> None:
+        self._taints.register_output(output)
 
     def _audit(self, decision: dict, tool: str, profile: str) -> None:
         record_entry(

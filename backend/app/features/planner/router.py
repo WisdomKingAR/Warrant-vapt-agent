@@ -46,7 +46,7 @@ async def next_action(body: NextRequest) -> NextResponse:
         proposal = get_next_proposal(body.state, run_id=body.runId, conn=conn)
     except ValueError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"error": "plannerValidationFailed", "message": str(exc)},
         ) from exc
     except RuntimeError as exc:

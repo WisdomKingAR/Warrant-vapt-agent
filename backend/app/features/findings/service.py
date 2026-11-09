@@ -37,7 +37,8 @@ def store_finding(conn: sqlite3.Connection, finding: dict) -> dict:
             now, now,
         ),
     )
-    for idx, ev in enumerate(model.evidence, start=1):
+    evidence_offset = conn.execute("SELECT COUNT(*) AS n FROM evidence").fetchone()["n"]
+    for idx, ev in enumerate(model.evidence, start=evidence_offset + 1):
         conn.execute(
             "INSERT INTO evidence (evidenceId, findingId, runId, tool, rawRef, "
             "excerpt, capturedAt, sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -66,6 +67,9 @@ def get_finding(conn: sqlite3.Connection, finding_id: str) -> dict:
         "rejectionReason": row["rejectionReason"],
         "observation": row["observation"],
         "aiInference": json.loads(row["aiInference"]) if row["aiInference"] else None,
+        "nvdCvssScore": row["nvdCvssScore"],
+        "nvdDescription": row["nvdDescription"],
+        "evidenceNotes": row["evidenceNotes"],
         "firstSeen": row["firstSeen"], "lastSeen": row["lastSeen"],
     }
     evidence_rows = conn.execute(

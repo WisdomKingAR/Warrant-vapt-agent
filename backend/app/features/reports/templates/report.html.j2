@@ -321,6 +321,13 @@
 {% endif %}
 {% endif %}
 {% endfor %}
+{% for debate in impactRemediation.debates %}
+<h3>Debate result for {{ debate.findingId }}</h3>
+<p><strong>Mode:</strong> {{ debate.result.mode }}</p>
+<p><strong>Thesis:</strong> {{ debate.result.thesis.claim }}</p>
+<p><strong>Antithesis:</strong> {{ debate.result.antithesis.verdict }}. {{ debate.result.antithesis.note }}</p>
+<p><strong>Final assessment:</strong> {{ debate.result.final.status }}. {{ debate.result.final.uncertaintyNote }}</p>
+{% endfor %}
 
 <!-- ── Section 6: Limitations ────────────────────────────────────────────── -->
 <h2>6. Limitations</h2>

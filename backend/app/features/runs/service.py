@@ -63,9 +63,9 @@ def stop_run(conn: sqlite3.Connection, run_id: str, *, reason: str) -> dict:
 
 
 def _action_id(conn: sqlite3.Connection, run_id: str) -> str:
-    row = conn.execute(
-        "SELECT COUNT(*) AS n FROM actions WHERE runId = ?", (run_id,)
-    ).fetchone()
+    # actionId is a global primary key, so number across all runs. Counting
+    # per run made the second run's first action collide with A-0001.
+    row = conn.execute("SELECT COUNT(*) AS n FROM actions").fetchone()
     return make_id("A", row["n"] + 1)
 
 
@@ -148,14 +148,25 @@ def execute_action(
     record_entry(conn, actor="adapters", event="actionStarted",
                  payload={"actionId": action_id, "tool": tool,
                           "profile": profile, "target": target})
+    run_row = conn.execute("SELECT mode FROM runs WHERE runId = ?", (runId,)).fetchone()
+    run_mode = run_row["mode"] if run_row else action.get("mode", "LIVE")
     if sink:
         sink.emit({"type": "actionStarted", "step": step, "tool": tool,
-                   "profile": profile, "mode": "LIVE"})
+                   "profile": profile, "mode": run_mode})
 
     result = adapter({
         "actionId": action_id, "runId": runId, "tool": tool, "target": target,
-        "profile": profile, "parameters": parameters,
+        "profile": profile, "parameters": parameters, "mode": run_mode,
     })
+    if result.get("status") == "done":
+        gate.observe_tool_output(result.get("findings") or [])
+        raw_file = result.get("rawFilePath")
+        if raw_file:
+            try:
+                with open(raw_file, "r", encoding="utf-8", errors="replace") as stream:
+                    gate.observe_tool_output(stream.read(2_000_000))
+            except OSError:
+                pass
     ended_at = utc_now_string()
     status = result.get("status", "failed")
     error = result.get("error")

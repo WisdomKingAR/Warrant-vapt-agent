@@ -20,7 +20,7 @@ const NAV_LINKS = [
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>
+      <body suppressHydrationWarning>
         <RunProvider>
           <TopNav links={NAV_LINKS} />
           <main style={{ padding: "var(--space-5)" }}>{children}</main>

@@ -40,7 +40,13 @@ def run_nikto_scan(action: Dict[str, Any], fixture_dir: str = "") -> Dict[str, A
         return {"status": "failed", "error": f"unknown profile: {profile}",
                 "rawFilePath": None, "sha256": None, "findings": []}
 
-    resolved_fixture_dir = fixture_dir or os.environ.get("NIKTO_FIXTURE_DIR", "")
+    requested_fixtures = fixture_dir or os.environ.get("NIKTO_FIXTURE_DIR", "")
+    if action.get("mode") == "REPLAY":
+        resolved_fixture_dir = requested_fixtures or str(Path(__file__).resolve().parents[5] / "fixtures")
+    elif action.get("mode") == "LIVE":
+        resolved_fixture_dir = fixture_dir
+    else:
+        resolved_fixture_dir = requested_fixtures
     if resolved_fixture_dir:
         return _replay_from_fixture(resolved_fixture_dir, run_id, action_id, target)
 

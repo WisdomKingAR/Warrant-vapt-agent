@@ -10,22 +10,28 @@ Startup sequence:
 7. Rate limiting: simple in-process counter middleware (IP-based).
 """
 
+import logging
 import os
 import time
+import uuid
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from typing import Dict
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.features.approvals.human_router import router as human_approvals_router
 from app.features.approvals.human_router import set_human_token
+from app.features.adapters.imports.router import router as imports_router
 from app.features.approvals.router import router as approvals_router
 from app.features.approvals.service import ApprovalQueue
 from app.features.audit.router import router as audit_router
 from app.features.evidence.router import router as evidence_router
+from app.features.debate.router import router as debate_router
 from app.features.findings.router import router as findings_router
 from app.features.integrations.router import router as integrations_router
 from app.features.reports.router import router as reports_router
@@ -34,6 +40,9 @@ from app.features.runs.events import manager as run_event_manager
 from app.features.runs.router import router as runs_router
 from app.features.scope.router import router as scope_router
 from app.shared.db import get_conn, create_tables
+from app.shared.errors import make_error
+
+logger = logging.getLogger("warrant.api")
 
 # ---- Rate limit state (in-process, per IP, reset each minute) --------------- #
 
@@ -49,6 +58,8 @@ _LIMITS_BY_PREFIX = {
     "/api/audit": 60,
     "/api/approvals": 60,
     "/api/evidence": 60,
+    "/api/debate": 10,
+    "/api/import": 5,
     "/api/integrations": 120,
 }
 _DEFAULT_LIMIT = 60
@@ -107,11 +118,25 @@ async def rate_limit(request: Request, call_next):
     bucket["count"] += 1
     limit = _get_limit(path) * 10  # local tool, one analyst
     if bucket["count"] > limit:
-        return JSONResponse(status_code=429, content={"error": "rateLimited", "message": f"limit {limit} per minute"})
+        return JSONResponse(
+            status_code=429,
+            content=make_error(
+                "rateLimited", "Request rate limit exceeded.",
+                request_id=request.state.request_id,
+            ),
+        )
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    request.state.request_id = str(uuid.uuid4())
     try:
-        return await call_next(request)
-    except Exception:
-        return JSONResponse(status_code=500, content={"error": "internalError", "message": "an unexpected error occurred"})
+        response = await call_next(request)
+    except Exception as exc:
+        response = await _unhandled(request, exc)
+    response.headers["X-Request-ID"] = request.state.request_id
+    return response
 
 
 # Mount all feature routers under /api.
@@ -120,6 +145,8 @@ app.include_router(runs_router, prefix="/api")
 app.include_router(planner_router, prefix="/api")
 app.include_router(findings_router, prefix="/api")
 app.include_router(evidence_router, prefix="/api")
+app.include_router(debate_router, prefix="/api")
+app.include_router(imports_router, prefix="/api")
 app.include_router(approvals_router, prefix="/api")
 app.include_router(audit_router, prefix="/api")
 app.include_router(integrations_router, prefix="/api")
@@ -158,8 +185,48 @@ async def health() -> dict:
 
 @app.exception_handler(Exception)
 async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
+    request_id = getattr(request.state, "request_id", "unknown")
+    logger.error("Unhandled request failure requestId=%s exceptionType=%s", request_id, type(exc).__name__)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"error": "internalError", "message": "an unexpected error occurred"},
+        content=make_error(
+            "internal", "An unexpected server error occurred.",
+            request_id=request_id,
+        ),
+    )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    detail = exc.detail
+    if isinstance(detail, dict):
+        code = detail.get("error", "requestFailed")
+        message = detail.get("message", "The request could not be completed.")
+        details = {key: value for key, value in detail.items() if key not in {"error", "message"}}
+    else:
+        code, message, details = "requestFailed", str(detail), {}
+    return JSONResponse(
+        status_code=exc.status_code,
+        headers=exc.headers,
+        content=make_error(
+            str(code), str(message), details=details,
+            request_id=getattr(request.state, "request_id", "unknown"),
+        ),
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    errors = [
+        {"location": list(error.get("loc", ())), "message": error.get("msg", "Invalid value."),
+         "type": error.get("type", "value_error")}
+        for error in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content=make_error(
+            "invalidRequest", "Request validation failed.", details={"fields": errors},
+            request_id=getattr(request.state, "request_id", "unknown"),
+        ),
     )
 

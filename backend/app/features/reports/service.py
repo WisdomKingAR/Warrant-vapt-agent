@@ -21,6 +21,15 @@ _TEMPLATE_DIR = str(Path(__file__).parent / "templates")
 _REPORTS_DIR = Path(__file__).parent.parent.parent.parent / "reports"
 
 
+def _next_report_id() -> str:
+    """Return the next free RPT id so two reports never overwrite each other."""
+    existing = {path.stem for path in _REPORTS_DIR.glob("RPT-*.html")}
+    number = 1
+    while make_id("RPT", number) in existing:
+        number += 1
+    return make_id("RPT", number)
+
+
 def _json_col(value) -> list | dict:
     """Parse a JSON column that may already be a Python object."""
     if isinstance(value, (list, dict)):
@@ -87,6 +96,13 @@ def assemble_report(conn: sqlite3.Connection, run_id: str) -> dict:
         f["cve"] = _json_col(f.get("cve"))
         findings_list.append(f)
 
+    debate_rows = conn.execute(
+        "SELECT findingId, result FROM debateResults WHERE findingId IN "
+        "(SELECT findingId FROM findings WHERE runId = ?)", (run_id,)
+    ).fetchall()
+    debates = [{"findingId": row["findingId"], "result": _json_col(row["result"])}
+               for row in debate_rows]
+
     # Severity distribution
     sev_order = ["critical", "high", "medium", "low", "info"]
     dist: dict[str, int] = {s: 0 for s in sev_order}
@@ -146,6 +162,7 @@ def assemble_report(conn: sqlite3.Connection, run_id: str) -> dict:
                 "Label: AI INFERENCE — not a verified human assessment."
             ),
             "findings": findings_list,
+            "debates": debates,
         },
         # Section 6
         "limitations": [
@@ -174,10 +191,10 @@ def generate_report(conn: sqlite3.Connection, run_id: str) -> dict:
     PDF (WeasyPrint) is planned (partial); pdfPath is None for now.
     """
     data = assemble_report(conn, run_id)
-    report_id = make_id("RPT", 0)
-    data["reportId"] = report_id
 
     _REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    report_id = _next_report_id()
+    data["reportId"] = report_id
     html_path = _REPORTS_DIR / f"{report_id}.html"
 
     html_content = render_html(data, _TEMPLATE_DIR)

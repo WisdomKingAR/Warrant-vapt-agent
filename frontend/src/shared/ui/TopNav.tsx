@@ -1,5 +1,7 @@
 // Warrant shared TopNav — design tokens only, no hex values
+"use client";
 import React from "react";
+import { usePathname } from "next/navigation";
 
 interface NavLink {
   href: string;
@@ -12,26 +14,18 @@ interface TopNavProps {
 }
 
 export function TopNav({ links = [], right }: TopNavProps) {
+  const pathname = usePathname();
   return (
     <nav
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "var(--space-5)",
-        padding: "0 var(--space-5)",
-        height: "48px",
-        borderBottom: "1px solid var(--color-border)",
-        background: "var(--color-bg)",
-        fontFamily: "var(--font-sans)",
-        fontSize: "var(--font-size-sm)",
-      }}
+      className="top-nav"
+      aria-label="Main navigation"
     >
-      <span style={{ fontWeight: 700, color: "var(--color-accent)" }}>Warrant</span>
+      <span className="brand">Warrant</span>
       {links.map((l) => (
         <a
           key={l.href}
           href={l.href}
-          style={{ color: "var(--color-text)", textDecoration: "none" }}
+          aria-current={pathname === l.href ? "page" : undefined}
         >
           {l.label}
         </a>

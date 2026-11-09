@@ -31,7 +31,7 @@ class DiskResponseCache:
             if env_dir:
                 self._dir = Path(env_dir)
             else:
-                self._dir = Path("fixtures/llm_cache")
+                self._dir = Path(__file__).resolve().parents[4] / "fixtures" / "llm_cache"
         self._dir.mkdir(parents=True, exist_ok=True)
 
     @property

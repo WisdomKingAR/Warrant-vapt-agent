@@ -1,7 +1,7 @@
 ﻿"""Findings HTTP router â€” GET/PATCH findings."""
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from typing import Any, Dict, List, Optional
 
 from app.features.findings.service import count_findings, get_finding, store_finding
@@ -14,6 +14,14 @@ class PatchFindingRequest(BaseModel):
     field: str = Field(..., pattern="^(severity|status)$")
     value: str = Field(..., min_length=1, max_length=64)
     reason: str = Field(..., min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def validate_value(self):
+        allowed = {"severity": {"info", "low", "medium", "high", "critical"},
+                   "status": {"suspected", "confirmed", "rejected"}}
+        if self.value not in allowed[self.field]:
+            raise ValueError(f"value is invalid for {self.field}")
+        return self
 
 
 @router.get("/", status_code=status.HTTP_200_OK)
@@ -82,10 +90,16 @@ async def patch_finding(finding_id: str, body: PatchFindingRequest) -> dict:
                 detail={"error": "findingNotFound", "findingId": finding_id},
             )
         from app.shared.clock import utc_now_string
-        conn.execute(
-            f"UPDATE findings SET {body.field} = ?, lastSeen = ? WHERE findingId = ?",
-            (body.value, utc_now_string(), finding_id),
-        )
+        if body.field == "status" and body.value == "rejected":
+            conn.execute(
+                "UPDATE findings SET status = ?, rejectionReason = ?, lastSeen = ? WHERE findingId = ?",
+                (body.value, body.reason, utc_now_string(), finding_id),
+            )
+        else:
+            conn.execute(
+                f"UPDATE findings SET {body.field} = ?, lastSeen = ? WHERE findingId = ?",
+                (body.value, utc_now_string(), finding_id),
+            )
         conn.commit()
         from app.features.audit.api import record_entry
         record_entry(conn, actor="analyst", event="findingPatched",

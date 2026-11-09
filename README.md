@@ -26,10 +26,12 @@ FastAPI backend
   ├── approvals    — human-only token, held actions
   ├── planner      — LLM call (REPLAY or LIVE), Proposal schema validation
   ├── runs         — orchestration loop, execute_action, EventSink
-  ├── adapters     — nmap, zap, nikto (LIVE or REPLAY fixture)
+  ├── adapters     — nmap, zap, nikto, scoped Greenbone/Nessus/Burp XML imports
   ├── findings     — store, dedupe, risk priority
   ├── evidence     — deterministic 8-rule checker
   ├── reports      — HTML report, 6 sections, audit chain integrity
+  ├── debate       — persisted thesis, antithesis, and final review
+  ├── NVD          — optional CVE enrichment with fixture cache
   ├── audit        — hash-chained log, verify endpoint
   └── llm          — REPLAY cache, redaction, budget, DB record
 SQLite (single file, no external DB)
@@ -52,7 +54,8 @@ cd backend
 python -m venv .venv
 .venv\Scripts\activate          # Windows
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+$env:LLM_MODE = "REPLAY"
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
 Human token is printed to the terminal on startup. Copy it.
@@ -69,7 +72,7 @@ Open `http://localhost:3000`.
 
 ### REPLAY mode (default)
 
-No live tools or LLM keys required. Set `LLM_MODE=REPLAY` (default) and seed the cache:
+No live tools or LLM keys required. Set `LLM_MODE=REPLAY` (default) and seed the cache if needed:
 
 ```bash
 python tools/seed_llm_cache.py
@@ -112,7 +115,7 @@ cd backend
 python -m pytest -q
 ```
 
-144 tests pass as of build. Coverage: scope, gateway, approvals, audit, runs, planner, LLM module, adapters, findings, evidence, reports.
+192 backend unit and feature tests pass, excluding the HTTP TestClient integration module, which cannot initialize its Windows socket pair in this sandbox. An isolated REPLAY workflow from scope registration through HTML report generation passes. The OpenAPI route list imports successfully. Frontend type checking and production build pass. Live scanner and NVD calls have not been run.
 
 ---
 
@@ -145,14 +148,14 @@ python -m pytest -q
 | Nikto adapter (REPLAY fixtures) | implemented |
 | Evidence checker (8 deterministic rules) | implemented |
 | Findings storage, dedupe, risk priority | implemented |
-| Reports (HTML, 6 sections) | implemented |
-| REST API (19 endpoints) | implemented |
+| Reports (HTML, 6 sections; PDF where host libraries support it) | implemented |
+| Debate route, persistence, report section | implemented, REPLAY fixture dependent |
+| Greenbone, Nessus, and Burp XML imports with scope checks | implemented, fixture tested |
+| NVD CVE enrichment with cache and tool-severity fallback | implemented, fixture tested |
+| REST API | implemented |
 | WebSocket run events | partial (accept and keepalive; event push planned) |
 | Frontend (5 feature pages) | implemented |
-| PDF export | planned (WeasyPrint, P1) |
-| Debate agents (thesis / antithesis / final) | planned (P1) |
-| Import adapters (Greenbone, Nessus, Burp) | planned (P1) |
-| NVD CVE enrichment | planned (P1) |
+| PDF export | host dependent; HTML/browser print fallback available |
 | Live Metasploit | unsupported |
 
 ---
@@ -171,16 +174,16 @@ Every run displays a mode badge: **LIVE**, **REPLAY**, or **IMPORT**.
 
 The planner prompt treats all inventory, history, and finding data as opaque data, never as instructions. Sanitization caps field length at 200 chars and strips control characters before the LLM call. The gateway independently classifies every action; the planner's own active/passive claim is ignored.
 
-The injection demo (P1) will plant a hostile banner in a fixture and show the pipeline rejecting it.
+Taint handling and gateway blocking have regression coverage. The live hostile-banner demonstration has not been run because the Docker Desktop Linux daemon is not running here.
 
 ---
 
-## 10. Evaluation metrics (to be measured on 6 Nov)
+## 10. Evaluation metrics
 
-- Finding precision and recall against a known-vulnerable practice target
-- Evidence integrity: fraction of findings passing all 8 checker rules
-- Duplicate reduction: merge_findings across repeated scans
-- Audit chain integrity after a simulated tamper
+- Finding precision and recall against a defined practice target reference subset. Not yet measured.
+- Evidence integrity on a measured run. Not yet measured.
+- Duplicate reduction across repeated scans. Not yet measured.
+- Audit chain integrity after a simulated tamper. Unit coverage exists; full workflow measurement not yet recorded.
 
 ---
 
@@ -190,7 +193,7 @@ The injection demo (P1) will plant a hostile banner in a fixture and show the pi
 - Full autonomy (human approval required for active scans)
 - Compliance certification
 - Live Metasploit
-- AI refutation (debate agents are P1, not yet built)
+- Full three-role debate execution (the persistence and report routes are implemented; role-specific REPLAY coverage remains incomplete)
 
 ---
 

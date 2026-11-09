@@ -21,52 +21,60 @@ export function ScopeChatPage() {
   }
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--space-5)" }}>
-      <section>
-        <h2 style={{ fontSize: "var(--font-size-lg)", marginBottom: "var(--space-4)" }}>Register Scope</h2>
-        {error && <Banner variant="error" message={error} />}
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-          <label style={{ fontWeight: 600 }}>Targets (one per line)</label>
+    <div className="screen-grid">
+      <section className="screen-column">
+        <h1 className="screen-heading">Register an authorized scope</h1>
+        {error && <div role="alert"><Banner variant="error" message={error} /></div>}
+        <p className="page-note">Targets define where Warrant may act. Exclusions always remain blocked.</p>
+        <div className="form-stack">
+          <label className="field-label" htmlFor="scope-targets">Targets, one per line</label>
           <textarea value={targets} onChange={e => setTargets(e.target.value)}
-            rows={4} style={{ fontFamily: "var(--font-mono)", padding: "var(--space-2)", border: "1px solid var(--color-border)", borderRadius: "var(--radius)", resize: "vertical" }} />
-          <label style={{ fontWeight: 600 }}>Exclusions (one per line)</label>
+            id="scope-targets" rows={4} className="text-area" aria-required="true" placeholder="192.0.2.10&#10;example.test" />
+          <label className="field-label" htmlFor="scope-exclusions">Exclusions, one per line</label>
           <textarea value={exclusions} onChange={e => setExclusions(e.target.value)}
-            rows={2} style={{ fontFamily: "var(--font-mono)", padding: "var(--space-2)", border: "1px solid var(--color-border)", borderRadius: "var(--radius)", resize: "vertical" }} />
-          <label style={{ fontWeight: 600 }}>Allowed tools</label>
+            id="scope-exclusions" rows={2} className="text-area" placeholder="192.0.2.25" />
+          <span className="field-label" id="allowed-tools-label">Allowed tools</span>
           <div style={{ display: "flex", gap: "var(--space-3)" }}>
             {TOOLS.map(t => (
               <label key={t} style={{ display: "flex", alignItems: "center", gap: "var(--space-1)" }}>
-                <input type="checkbox" checked={allowedTools.includes(t)} onChange={() => toggleTool(t)} /> {t}
+                <input type="checkbox" checked={allowedTools.includes(t)} onChange={() => toggleTool(t)} aria-labelledby="allowed-tools-label" /> {t}
               </label>
             ))}
           </div>
-          <Button variant="primary" loading={loading} onClick={() => submit(targets.split("\n").filter(Boolean), exclusions.split("\n").filter(Boolean), allowedTools)}>
+          <Button variant="primary" loading={loading} disabled={!targets.trim() || allowedTools.length === 0}
+            onClick={() => submit(targets.split("\n").map(x => x.trim()).filter(Boolean), exclusions.split("\n").map(x => x.trim()).filter(Boolean), allowedTools)}>
             Register scope
           </Button>
         </div>
 
         {scope && (
           <div style={{ marginTop: "var(--space-5)" }}>
-            <h3 style={{ marginBottom: "var(--space-2)" }}>Check target</h3>
+            <h2 style={{ marginBottom: "var(--space-2)" }}>Check a target</h2>
             <div style={{ display: "flex", gap: "var(--space-2)" }}>
-              <Input label="" value={checkTarget} onChange={setCheckTarget} placeholder="e.g. 192.168.1.1" />
-              <Button variant="secondary" onClick={() => check(checkTarget)}>Check</Button>
+              <Input label="Target host or URL" value={checkTarget} onChange={setCheckTarget} placeholder="192.0.2.10" />
+              <Button variant="secondary" disabled={!checkTarget.trim() || loading} loading={loading} onClick={() => check(checkTarget.trim())}>Check</Button>
             </div>
             {checkResult && (
-              <div style={{ marginTop: "var(--space-3)", padding: "var(--space-3)", border: "1px solid var(--color-border)", borderRadius: "var(--radius)" }}>
-                <Badge kind="gate" value={checkResult.decision} /> {checkResult.reason}
+              <div role="status" style={{ marginTop: "var(--space-3)", padding: "var(--space-3)", border: "1px solid var(--color-border)", borderRadius: "var(--radius)" }}>
+                <Badge kind="gate" value={checkResult.decision} /> {checkResult.decisionReason}
+                {checkResult.resolvedAddresses?.length ? <p className="page-note">Resolved: {checkResult.resolvedAddresses.join(", ")}</p> : null}
               </div>
             )}
           </div>
         )}
       </section>
 
-      <section>
-        <h2 style={{ fontSize: "var(--font-size-lg)", marginBottom: "var(--space-4)" }}>Scope result</h2>
-        {!scope ? <EmptyState message="Register a scope to see details." /> : (
-          <pre style={{ fontFamily: "var(--font-mono)", fontSize: "var(--font-size-sm)", background: "var(--color-surface)", padding: "var(--space-4)", borderRadius: "var(--radius)", overflow: "auto" }}>
-            {JSON.stringify(scope, null, 2)}
-          </pre>
+      <section className="screen-column" aria-live="polite">
+        <h2 className="screen-heading">Scope details</h2>
+        {!scope ? <EmptyState message="No scope registered" detail="Register a target list to create a scope and enable the target check." /> : (
+          <div style={{ padding: "var(--space-4)", background: "var(--color-surface)", borderRadius: "var(--radius)" }}>
+            <p><strong>Scope ID</strong> <code>{scope.scopeId}</code></p>
+            <p style={{ marginTop: "var(--space-3)" }}><strong>Targets</strong></p>
+            <ul>{scope.targets.map(target => <li key={target}><code>{target}</code></li>)}</ul>
+            <p style={{ marginTop: "var(--space-3)" }}><strong>Exclusions</strong></p>
+            {scope.exclusions.length ? <ul>{scope.exclusions.map(item => <li key={item}><code>{item}</code></li>)}</ul> : <p>None</p>}
+            <p style={{ marginTop: "var(--space-3)" }}><strong>Allowed tools</strong> {scope.allowedTools.join(", ")}</p>
+          </div>
         )}
       </section>
     </div>

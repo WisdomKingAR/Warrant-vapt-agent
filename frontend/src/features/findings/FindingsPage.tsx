@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Badge } from "@/shared/ui/Badge";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Banner } from "@/shared/ui/Banner";
@@ -17,40 +17,50 @@ export function FindingsPage() {
   const [severity, setSeverity] = useState("");
   const [statusF, setStatusF] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const r = await getFindings({ severity: severity || undefined });
       setFindings(r.findings);
-    } catch (e) { setError(String(e)); }
-  }
+      setError(null);
+    } catch (e) { setError(`Could not load findings. ${String(e)}`); }
+    finally { setLoading(false); }
+  }, [severity]);
 
-  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [severity]);
+  useEffect(() => { void load(); const t = setInterval(() => void load(), 5000); return () => clearInterval(t); }, [load]);
 
   async function openDrawer(f: Finding) {
-    const full = await getFinding(f.findingId);
-    setSelected(full); setDrawerOpen(true);
+    try {
+      const full = await getFinding(f.findingId);
+      setSelected(full); setDrawerOpen(true); setError(null);
+    } catch (e) { setError(`Could not open finding evidence. ${String(e)}`); }
   }
 
   const visible = statusF ? findings.filter(f => f.status === statusF) : findings;
 
   return (
     <div>
-      <h2 style={{ fontSize: "var(--font-size-lg)", marginBottom: "var(--space-4)" }}>Findings</h2>
-      {error && <Banner variant="error" message={error} />}
+      <h1 className="screen-heading">Findings</h1>
+      {error && <div role="alert"><Banner variant="error" message={error} /></div>}
 
-      <div style={{ display: "flex", gap: "var(--space-3)", marginBottom: "var(--space-4)" }}>
-        <select value={severity} onChange={e => setSeverity(e.target.value)} style={{ padding: "var(--space-2)", border: "1px solid var(--color-border)", borderRadius: "var(--radius)" }}>
+      <div className="toolbar" style={{ marginBottom: "var(--space-4)" }}>
+        <label>Severity
+        <select aria-label="Filter by severity" value={severity} onChange={e => setSeverity(e.target.value)} className="select-control">
           <option value="">All severities</option>
           {SEVERITIES.filter(Boolean).map(s => <option key={s}>{s}</option>)}
         </select>
-        <select value={statusF} onChange={e => setStatusF(e.target.value)} style={{ padding: "var(--space-2)", border: "1px solid var(--color-border)", borderRadius: "var(--radius)" }}>
+        </label>
+        <label>Status
+        <select aria-label="Filter by status" value={statusF} onChange={e => setStatusF(e.target.value)} className="select-control">
           <option value="">All statuses</option>
           {STATUSES.filter(Boolean).map(s => <option key={s}>{s}</option>)}
         </select>
+        </label>
       </div>
 
-      {visible.length === 0 ? <EmptyState message="No findings yet." /> : (
+      {loading ? <EmptyState message="Loading findings" detail="Refreshing the finding list." /> : visible.length === 0 ? <EmptyState message="No findings match these filters" detail="Try another severity or status, or check again after a run." /> : (
+        <div className="table-wrap">
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-sm)" }}>
           <thead>
             <tr style={{ borderBottom: "1px solid var(--color-border)", textAlign: "left" }}>
@@ -63,9 +73,9 @@ export function FindingsPage() {
           </thead>
           <tbody>
             {visible.map(f => (
-              <tr key={f.findingId} onClick={() => openDrawer(f)} style={{ cursor: "pointer", borderBottom: "1px solid var(--color-border)", color: f.status === "rejected" ? "var(--color-bad)" : "inherit" }}>
+              <tr key={f.findingId} style={{ borderBottom: "1px solid var(--color-border)", color: f.status === "rejected" ? "var(--color-bad)" : "inherit" }}>
                 <td style={{ padding: "var(--space-2)", fontFamily: "var(--font-mono)" }}>{f.findingId}</td>
-                <td style={{ padding: "var(--space-2)" }}>{f.title}</td>
+                <td style={{ padding: "var(--space-2)" }}><button type="button" onClick={() => openDrawer(f)} aria-label={`Open ${f.title}`} style={{ border: 0, color: "var(--color-accent)", background: "transparent", cursor: "pointer", textAlign: "left", padding: 0 }}>{f.title}</button></td>
                 <td style={{ padding: "var(--space-2)", fontFamily: "var(--font-mono)" }}>{f.assetHost}{f.assetPort ? `:${f.assetPort}` : ""}</td>
                 <td style={{ padding: "var(--space-2)" }}><Badge kind="severity" value={f.severity} /></td>
                 <td style={{ padding: "var(--space-2)" }}><Badge kind="status" value={f.status} /></td>
@@ -73,6 +83,7 @@ export function FindingsPage() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
       <EvidenceDrawer finding={selected} open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>

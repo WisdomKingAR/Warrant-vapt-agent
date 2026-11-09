@@ -5,10 +5,11 @@ matching FindingIn from features/findings/schemas.py. Only open ports are
 kept. Nmap has no per-finding severity, so all findings default to info
 and the analyst can override per docs/05 section 3 and docs/02 section 7.
 
-Evidence excerpt is the raw service banner line so the evidence checker
-(docs/04 section 3 rule 1) can locate it verbatim in the stored raw file.
+Evidence excerpts are source snippets so the evidence checker can locate them
+verbatim in the stored raw file.
 """
 
+import re
 from typing import Any, Dict, List
 
 import defusedxml.ElementTree as ET
@@ -50,7 +51,8 @@ def parse_nmap_xml(xml_content: str, run_id: str, raw_ref: str, sha256: str,
         ports_el = host.find("ports")
         if ports_el is None:
             # Discovery scan: host is up but no port info. One finding for host discovery.
-            findings.append(_host_up_finding(host_addr, hostname, run_id, raw_ref, sha256, mode))
+            findings.append(_host_up_finding(host_addr, hostname, run_id, raw_ref, sha256, mode,
+                                             _raw_host_excerpt(xml_content, host_addr)))
             continue
 
         has_open = False
@@ -67,6 +69,7 @@ def parse_nmap_xml(xml_content: str, run_id: str, raw_ref: str, sha256: str,
             version = svc.get("version", "") if svc is not None else ""
 
             banner = _build_banner(host_addr, port_num, protocol, service_name, product, version)
+            evidence_excerpt = _raw_port_excerpt(xml_content, host_addr, port_num) or banner
             finding = {
                 "runId": run_id,
                 "title": f"Open port {port_num}/{protocol} on {host_addr}",
@@ -91,7 +94,7 @@ def parse_nmap_xml(xml_content: str, run_id: str, raw_ref: str, sha256: str,
                     "tool": "nmap",
                     "runId": run_id,
                     "rawRef": raw_ref,
-                    "excerpt": banner,
+                    "excerpt": evidence_excerpt,
                     "capturedAt": "",   # filled by runner with utc_now_string()
                     "sha256": sha256,
                 }],
@@ -102,7 +105,8 @@ def parse_nmap_xml(xml_content: str, run_id: str, raw_ref: str, sha256: str,
             findings.append(finding)
 
         if not has_open:
-            findings.append(_host_up_finding(host_addr, hostname, run_id, raw_ref, sha256, mode))
+            findings.append(_host_up_finding(host_addr, hostname, run_id, raw_ref, sha256, mode,
+                                             _raw_host_excerpt(xml_content, host_addr)))
 
     return findings
 
@@ -119,10 +123,33 @@ def _build_banner(host: str, port: int, proto: str, svc: str, product: str, vers
     return " ".join(parts)
 
 
+def _raw_port_excerpt(xml_content: str, host: str, port_num: int) -> str:
+    pattern = re.compile(
+        rf"<port\b(?=[^>]*\bportid=['\"]{port_num}['\"])[^>]*>"
+        rf".*?<state\b(?=[^>]*\bstate=['\"]open['\"])[^>]*/?>",
+        re.DOTALL,
+    )
+    escaped = re.escape(host)
+    for host_match in re.finditer(r"<host\b.*?</host>", xml_content, re.DOTALL):
+        host_xml = host_match.group(0)
+        if not re.search(rf"<address\b(?=[^>]*\baddr=['\"]{escaped}['\"])[^>]*/?>", host_xml):
+            continue
+        match = pattern.search(host_xml)
+        if match:
+            return match.group(0)[:1000]
+    return ""
+
+
+def _raw_host_excerpt(xml_content: str, host: str) -> str:
+    escaped = re.escape(host)
+    match = re.search(rf"<address\b(?=[^>]*\baddr=['\"]{escaped}['\"])[^>]*/?>", xml_content)
+    return match.group(0)[:1000] if match else f"host {host} up"
+
+
 def _host_up_finding(host: str, hostname: str, run_id: str, raw_ref: str, sha256: str,
-                     mode: str = "LIVE") -> Dict[str, Any]:
+                     mode: str = "LIVE", excerpt: str = "") -> Dict[str, Any]:
     label = hostname if hostname else host
-    excerpt = f"host {host} up"
+    excerpt = excerpt or f"host {host} up"
     return {
         "runId": run_id,
         "title": f"Host up: {label}",

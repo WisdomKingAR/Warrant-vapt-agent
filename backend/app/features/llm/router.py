@@ -111,11 +111,31 @@ class ModelRouter:
         gemini_key: str,
         openrouter_key: str,
     ) -> Tuple[Dict[str, Any], int, int]:
-        """Call live provider via HTTP JSON API with temperature 0."""
-        if gemini_key and "gemini" in model.lower():
-            return self._call_gemini_api(model, system_prompt, user_input, gemini_key)
-        if openrouter_key:
-            return self._call_openrouter_api(model, system_prompt, user_input, openrouter_key)
+        """Call live provider via HTTP JSON API with temperature 0.
+
+        Provider failures become RuntimeError so the planner route can return
+        503 plannerUnavailable instead of a generic internal error. The request
+        URL carries the API key, so it is never included in the message.
+        """
+        try:
+            if gemini_key and "gemini" in model.lower():
+                return self._call_gemini_api(model, system_prompt, user_input, gemini_key)
+            if openrouter_key:
+                return self._call_openrouter_api(model, system_prompt, user_input, openrouter_key)
+        except httpx.HTTPStatusError as exc:
+            provider_status = ""
+            try:
+                provider_status = exc.response.json().get("error", {}).get("status", "")
+            except ValueError:
+                pass
+            suffix = f" {provider_status}" if provider_status else ""
+            raise RuntimeError(
+                f"Live model provider returned HTTP {exc.response.status_code}{suffix}"
+            ) from None
+        except httpx.TimeoutException:
+            raise RuntimeError("Live model provider timed out") from None
+        except (KeyError, IndexError, TypeError, ValueError):
+            raise RuntimeError("Live model provider returned an unreadable response") from None
         raise RuntimeError("No suitable API key configured for live call")
 
     def _call_gemini_api(
@@ -167,7 +187,11 @@ class ModelRouter:
         return parsed, usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)
 
     def _record_to_db(self, conn: sqlite3.Connection, record: LLMCallRecord) -> None:
-        """Insert one record into llmCalls table."""
+        """Insert one record into llmCalls table and commit it.
+
+        The planner HTTP route closes its connection right after the call, so
+        an uncommitted insert is rolled back and the token accounting is lost.
+        """
         conn.execute(
             """
             INSERT INTO llmCalls (
@@ -187,4 +211,5 @@ class ModelRouter:
                 record.timestamp,
             ),
         )
+        conn.commit()
 

@@ -33,6 +33,45 @@ def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
+    assert r.headers.get("x-request-id")
+
+
+def test_unhandled_error_is_sanitized_and_correlated(client):
+    @client.app.get("/__test/unhandled", include_in_schema=False)
+    async def fail_request():
+        raise RuntimeError("secret-token-value")
+
+    r = client.get("/__test/unhandled")
+    assert r.status_code == 500
+    body = r.json()["error"]
+    assert body["code"] == "internal"
+    assert body["requestId"] == r.headers["x-request-id"]
+    assert "secret-token-value" not in r.text
+
+
+def test_invalid_scope_and_patch_values_are_not_internal_errors(client):
+    # Hostnames are valid scope entries, so use a malformed CIDR here.
+    invalid_scope = client.post("/api/scope/", json={"targets": ["192.0.2.0/33"]})
+    assert invalid_scope.status_code == 422
+    assert invalid_scope.json()["error"]["code"] == "invalidScope"
+
+    out_of_scope = client.post(
+        "/api/scope/",
+        json={"targets": ["192.0.2.0/24"], "allowedTools": ["nmap"]},
+    )
+    scope_id = out_of_scope.json()["scopeId"]
+    denied = client.post(
+        "/api/scope/check", json={"scopeId": scope_id, "target": "198.51.100.1"}
+    )
+    assert denied.status_code == 200
+    assert denied.json()["decision"] == "DENY"
+
+    patch = client.patch(
+        "/api/findings/F-NOTEXIST",
+        json={"field": "status", "value": "not-a-status", "reason": "test"},
+    )
+    assert patch.status_code == 422
+    assert patch.json()["error"]["code"] == "invalidRequest"
 
 
 def test_integrations_matrix(client):

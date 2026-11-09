@@ -6,14 +6,16 @@ router = APIRouter(prefix="/integrations", tags=["integrations"])
 
 # Static matrix. Honesty labels per AGENTS.md.
 MATRIX = [
-    {"tool": "Nmap",        "status": "implemented", "mode": "LIVE",   "notes": "Profiles: nmapDiscovery, nmapServiceDetect"},
-    {"tool": "OWASP ZAP",   "status": "implemented", "mode": "LIVE",   "notes": "Profiles: zapBaseline, zapActiveScan"},
-    {"tool": "Nikto",       "status": "implemented", "mode": "LIVE",   "notes": "Profile: niktoDefault"},
-    {"tool": "OpenVAS",     "status": "planned",     "mode": "IMPORT", "notes": "P1 not yet built"},
-    {"tool": "Nessus",      "status": "planned",     "mode": "IMPORT", "notes": "P1 commercial"},
-    {"tool": "Burp Suite",  "status": "planned",     "mode": "IMPORT", "notes": "P1 commercial"},
+    {"tool": "Nmap",        "status": "implemented", "mode": "LIVE/REPLAY", "notes": "Profiles implemented; live lab run not verified"},
+    {"tool": "OWASP ZAP",   "status": "implemented", "mode": "LIVE/REPLAY", "notes": "Profiles implemented; live lab run not verified"},
+    {"tool": "Nikto",       "status": "implemented", "mode": "LIVE/REPLAY", "notes": "Profile implemented; live lab run not verified"},
+    {"tool": "Greenbone / OpenVAS", "status": "implemented", "mode": "IMPORT", "notes": "XML parser and scope-checked ingestion fixture-tested"},
+    {"tool": "Nessus",      "status": "implemented", "mode": "IMPORT", "notes": "XML parser and scope-checked ingestion fixture-tested"},
+    {"tool": "Burp Suite",  "status": "implemented", "mode": "IMPORT", "notes": "XML parser and scope-checked ingestion fixture-tested"},
+    {"tool": "NVD CVE enrichment", "status": "implemented", "mode": "REPLAY/LIVE", "notes": "Fixture cache tested; live lookup not exercised"},
+    {"tool": "Prompt injection gateway", "status": "tested", "mode": "REPLAY", "notes": "Taint and blocking tests pass; live lab demonstration not run"},
     {"tool": "Metasploit",  "status": "unsupported", "mode": "none",   "notes": "Heavy image, some modules unsafe"},
-    {"tool": "Nuclei",      "status": "planned",     "mode": "LIVE",   "notes": "P2 not yet built"},
+    {"tool": "Nuclei",      "status": "planned",     "mode": "LIVE",   "notes": "Adapter not implemented"},
 ]
 
 

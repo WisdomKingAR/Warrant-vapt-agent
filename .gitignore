@@ -10,7 +10,14 @@ __pycache__/
 !backend/.env.example
 recordings/
 fixtures/lab/
+backend/data/imports/
 .agents
 .claude
 .freebuff
 digest.txt
+
+# Secrets and prepared material that must never be committed
+backend/app.env
+backend/.env
+fixes/
+fixtures/llm_cache/

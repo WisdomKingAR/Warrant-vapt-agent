@@ -32,15 +32,21 @@ _SCOPE_ACTOR = "analyst"
 async def create_scope(body: RegisterScopeRequest) -> dict:
     conn = get_conn()
     try:
-        result = register_scope(
-            conn,
-            targets=body.targets,
-            exclusions=body.exclusions,
-            assetImpact=body.assetImpact,
-            allowedTools=body.allowedTools,
-            rateLimits=body.rateLimits,
-            actor=_SCOPE_ACTOR,
-        )
+        try:
+            result = register_scope(
+                conn,
+                targets=body.targets,
+                exclusions=body.exclusions,
+                assetImpact=body.assetImpact,
+                allowedTools=body.allowedTools,
+                rateLimits=body.rateLimits,
+                actor=_SCOPE_ACTOR,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={"error": "invalidScope", "message": str(exc)},
+            ) from exc
     finally:
         conn.close()
     return result
@@ -71,6 +77,11 @@ async def check(body: CheckTargetRequest) -> dict:
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error": "scopeNotFound", "scopeId": body.scopeId},
         )
+    except (OSError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"error": "invalidTarget", "message": "Target must be a valid IP, network, or resolvable hostname."},
+        ) from exc
     finally:
         conn.close()
     return result

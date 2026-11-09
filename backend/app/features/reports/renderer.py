@@ -57,9 +57,9 @@ def render_pdf(html_string: str) -> bytes:
     """
     try:
         from weasyprint import HTML
-    except Exception as exc:  # ImportError or OSError from cffi
+        return HTML(string=html_string).write_pdf()
+    except Exception as exc:
         raise RuntimeError(
-            "PDF export requires WeasyPrint native libraries (GTK), "
-            f"which are unavailable: {exc}"
+            "PDF export is unavailable on this host. Download the HTML report "
+            "or use the browser print to PDF option."
         ) from exc
-    return HTML(string=html_string).write_pdf()
