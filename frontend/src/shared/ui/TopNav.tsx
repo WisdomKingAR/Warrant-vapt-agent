@@ -1,6 +1,7 @@
 // Warrant shared TopNav — design tokens only, no hex values
 "use client";
 import React from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 interface NavLink {
@@ -22,15 +23,19 @@ export function TopNav({ links = [], right }: TopNavProps) {
     >
       <span className="brand">Warrant</span>
       {links.map((l) => (
-        <a
+        // Link keeps the app loaded. A plain anchor reloads the page and wipes
+        // everything held in memory, including the registered scope.
+        <Link
           key={l.href}
           href={l.href}
           aria-current={pathname === l.href ? "page" : undefined}
         >
           {l.label}
-        </a>
+        </Link>
       ))}
       {right && <div style={{ marginLeft: "auto" }}>{right}</div>}
     </nav>
   );
 }
+
+

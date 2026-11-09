@@ -11,20 +11,33 @@ Raw file is kept even on failure so the caller can inspect it.
 """
 
 import os
+import re
 import subprocess
 import shutil
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from app.features.adapters.nmap.parser import parse_nmap_xml
-from app.features.adapters.nmap.profiles import PROFILES, TIMEOUT_SECONDS
+from app.features.adapters.nmap.profiles import PROFILES, TIMEOUT_SECONDS, build_args
 from app.shared.clock import utc_now_string
 from app.shared.hashing import sha256_hex
 from app.shared.ids import make_id
+from app.shared.targets import parse_target
 
 
 def _nmap_available() -> bool:
     return shutil.which("nmap") is not None
+
+
+_PORT_LIST = re.compile(r"^\d{1,5}(?:-\d{1,5})?(?:,\d{1,5}(?:-\d{1,5})?)*$")
+
+
+def _ports_argument(parameters: Dict[str, Any], url_port) -> Optional[str]:
+    """A validated port list from parameters, else the port written in the target."""
+    wanted = str(parameters.get("ports", "")).strip().replace(" ", "")
+    if wanted and len(wanted) <= 64 and _PORT_LIST.match(wanted):
+        return wanted
+    return str(url_port) if url_port else None
 
 
 def run_nmap_subprocess(
@@ -64,9 +77,17 @@ def run_nmap_subprocess(
         return {"status": "failed", "error": "nmap binary not available in this environment",
                 "rawFilePath": None, "sha256": None, "findings": []}
 
+    try:
+        parsed_target = parse_target(target)
+    except ValueError as exc:
+        return {"status": "failed", "error": f"invalid target: {exc}",
+                "rawFilePath": None, "sha256": None, "findings": []}
+    ports = _ports_argument(action.get("parameters") or {}, parsed_target.port)
+
     output_dir.mkdir(parents=True, exist_ok=True)
     raw_file = output_dir / f"{action_id}_nmap.xml"
-    args = ["nmap"] + PROFILES[profile] + [str(raw_file), target]
+    # nmap wants a bare host. The URL and port were reduced above.
+    args = ["nmap"] + build_args(profile, ports) + [str(raw_file), parsed_target.host]
 
     try:
         proc = subprocess.run(
@@ -153,4 +174,6 @@ def _replay_from_fixture(
         "error": None,
         "mode": "REPLAY",
     }
+
+
 

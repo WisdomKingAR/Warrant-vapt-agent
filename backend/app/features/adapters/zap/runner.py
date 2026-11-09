@@ -27,6 +27,7 @@ from app.features.adapters.zap.profiles import (
 from app.shared.clock import utc_now_string
 from app.shared.hashing import sha256_hex
 from app.shared.ids import make_id
+from app.shared.targets import web_url
 
 
 def run_zap_scan(action: Dict[str, Any], fixture_dir: str = "") -> Dict[str, Any]:
@@ -66,7 +67,12 @@ def run_zap_scan(action: Dict[str, Any], fixture_dir: str = "") -> Dict[str, Any
                 "error": "ZAP_BASE_URL not set and ZAP_FIXTURE_DIR not set. Cannot run ZAP.",
                 "rawFilePath": None, "sha256": None, "findings": []}
 
-    return _live_zap(base_url, api_key, profile, target, run_id, action_id)
+    try:
+        scan_url = web_url(target)  # ZAP needs scheme://host:port, never a bare host
+    except ValueError as exc:
+        return {"status": "failed", "error": f"invalid target: {exc}",
+                "rawFilePath": None, "sha256": None, "findings": []}
+    return _live_zap(base_url, api_key, profile, scan_url, run_id, action_id)
 
 
 def _replay_from_fixture(fixture_dir: str, profile: str, run_id: str, action_id: str) -> Dict[str, Any]:
@@ -148,6 +154,14 @@ def _live_zap(base_url: str, api_key: str, profile: str, target: str,
                         break
                     time.sleep(POLL_INTERVAL)
 
+            # Passive rules run asynchronously. Wait for the queue to drain so
+            # the alert list is complete.
+            while time.monotonic() < deadline:
+                queue = client.get("/JSON/pscan/view/recordsToScan/")
+                if int(queue.json().get("recordsToScan", "0")) == 0:
+                    break
+                time.sleep(POLL_INTERVAL)
+
             alerts_resp = client.get("/JSON/alert/view/alerts/",
                                      params={"baseurl": target, "start": "0", "count": "500"})
             alerts_resp.raise_for_status()
@@ -165,14 +179,20 @@ def _live_zap(base_url: str, api_key: str, profile: str, target: str,
 
     raw_json = json.dumps(alerts)
     file_sha = sha256_hex(raw_json)
-    raw_ref = f"live-zap-{action_id}#zap-alerts"
+    # The evidence checker reads the raw output from disk, so the alerts must be
+    # saved. Without this file every LIVE ZAP finding is rejected as "raw file missing".
+    run_dir = Path(os.getenv("RUN_OUTPUT_DIR", "/tmp/warrant_runs")) / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    raw_file = run_dir / f"{action_id}_zap.json"
+    raw_file.write_text(raw_json, encoding="utf-8")
+    raw_ref = f"{raw_file}#zap-alerts"
     captured_at = utc_now_string()
 
     try:
         findings = parse_zap_alerts(raw_json, run_id, raw_ref, file_sha, mode="LIVE")
     except ValueError as exc:
         return {"status": "failed", "error": str(exc),
-                "rawFilePath": None, "sha256": file_sha, "findings": []}
+                "rawFilePath": str(raw_file), "sha256": file_sha, "findings": []}
 
     for f in findings:
         for ev in f.get("evidence", []):
@@ -180,9 +200,11 @@ def _live_zap(base_url: str, api_key: str, profile: str, target: str,
 
     return {
         "status": "done",
-        "rawFilePath": None,
+        "rawFilePath": str(raw_file),
         "sha256": file_sha,
         "findings": findings,
         "error": None,
         "mode": "LIVE",
     }
+
+

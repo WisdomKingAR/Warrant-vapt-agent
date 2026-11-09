@@ -199,6 +199,15 @@ def create_tables(conn: sqlite3.Connection) -> None:
     }.items():
         if name not in columns:
             conn.execute(f"ALTER TABLE findings ADD COLUMN {name} {sql_type}")
+    # Columns added after the first release. Existing warrant.db files keep their data.
+    for table, wanted in {
+        "actions": {"rationale": "TEXT", "basedOn": "TEXT", "expectedEvidence": "TEXT"},
+        "runs": {"stopDetail": "TEXT"},
+    }.items():
+        existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for name, sql_type in wanted.items():
+            if name not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
     conn.commit()
 
 import os as _os
@@ -216,3 +225,5 @@ def get_conn() -> sqlite3.Connection:
     conn = connect(path)
     create_tables(conn)
     return conn
+
+

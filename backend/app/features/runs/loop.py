@@ -45,7 +45,7 @@ def build_run_state(conn: sqlite3.Connection, run_id: str, scope_id: str) -> Pla
         profiles = {t: [] for t in allowed_tools}
 
     actions = conn.execute(
-        "SELECT * FROM actions WHERE runId = ? ORDER BY startedAt", (run_id,)
+        "SELECT * FROM actions WHERE runId = ? ORDER BY actionId", (run_id,)
     ).fetchall()
     history = [
         {
@@ -111,7 +111,10 @@ def run_loop(
     """Main orchestration loop. Returns the stopReason string."""
     iterations = 0
     consecutive_errors = 0
+    last_error = ""
     seen_hashes: set = set()
+    mode_row = conn.execute("SELECT mode FROM runs WHERE runId = ?", (run_id,)).fetchone()
+    run_mode = mode_row["mode"] if mode_row else None
 
     while iterations < MAX_ITERATIONS:
         run_state = build_run_state(conn, run_id, scope_id)
@@ -122,13 +125,14 @@ def run_loop(
 
         # Ask planner
         try:
-            proposal = get_next_proposal(run_state, run_id=run_id, conn=conn)
+            proposal = get_next_proposal(run_state, run_id=run_id, conn=conn, mode=run_mode)
         except Exception as exc:
             record_entry(conn, actor="planner", event="plannerError",
                          payload={"runId": run_id, "error": str(exc)})
             consecutive_errors += 1
+            last_error = f"Planner: {str(exc)[:300]}"
             if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
-                _stop(conn, run_id, "errorThreshold", sink)
+                _stop(conn, run_id, "errorThreshold", sink, detail=last_error)
                 return "errorThreshold"
             iterations += 1
             continue
@@ -201,8 +205,10 @@ def run_loop(
                                  payload={"error": str(exc)})
         elif result["status"] in ("failed", "timedOut"):
             consecutive_errors += 1
+            last_error = (f"{action.get('tool')} {action.get('profile')} {result['status']}: "
+                          f"{str(result.get('error'))[:300]}")
             if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
-                _stop(conn, run_id, "errorThreshold", sink)
+                _stop(conn, run_id, "errorThreshold", sink, detail=last_error)
                 return "errorThreshold"
 
         iterations += 1
@@ -212,14 +218,18 @@ def run_loop(
 
 
 def _stop(conn: sqlite3.Connection, run_id: str, reason: str,
-          sink: Optional[EventSink]) -> None:
+          sink: Optional[EventSink], detail: Optional[str] = None) -> None:
     conn.execute(
-        "UPDATE runs SET status = 'stopped', stopReason = ?, endedAt = ? WHERE runId = ?",
-        (reason, utc_now_string(), run_id),
+        "UPDATE runs SET status = 'stopped', stopReason = ?, stopDetail = ?, endedAt = ? "
+        "WHERE runId = ?",
+        (reason, detail, utc_now_string(), run_id),
     )
     conn.commit()
     record_entry(conn, actor="loop", event="runStopped",
-                 payload={"runId": run_id, "reason": reason})
+                 payload={"runId": run_id, "reason": reason, "detail": detail})
     if sink:
-        sink.emit({"type": "runStopped", "runId": run_id, "stopReason": reason})
+        sink.emit({"type": "runStopped", "runId": run_id, "stopReason": reason,
+                   "stopDetail": detail})
+
+
 

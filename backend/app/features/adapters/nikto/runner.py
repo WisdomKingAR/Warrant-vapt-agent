@@ -19,6 +19,7 @@ from app.features.adapters.nikto.profiles import PROFILES, TIMEOUT_SECONDS
 from app.shared.clock import utc_now_string
 from app.shared.hashing import sha256_hex
 from app.shared.ids import make_id
+from app.shared.targets import has_service_part, parse_target, web_url
 
 
 def run_nikto_scan(action: Dict[str, Any], fixture_dir: str = "") -> Dict[str, Any]:
@@ -60,7 +61,12 @@ def run_nikto_scan(action: Dict[str, Any], fixture_dir: str = "") -> Dict[str, A
     run_dir.mkdir(parents=True, exist_ok=True)
     raw_file = run_dir / f"{action_id}_nikto.json"
 
-    args = ["nikto"] + PROFILES[profile] + [str(raw_file), "-h", target]
+    try:
+        host_arg = web_url(target) if has_service_part(target) else parse_target(target).host
+    except ValueError as exc:
+        return {"status": "failed", "error": f"invalid target: {exc}",
+                "rawFilePath": None, "sha256": None, "findings": []}
+    args = ["nikto"] + PROFILES[profile] + [str(raw_file), "-h", host_arg]
 
     try:
         proc = subprocess.run(args, capture_output=True, timeout=TIMEOUT_SECONDS)
@@ -126,4 +132,6 @@ def _replay_from_fixture(fixture_dir: str, run_id: str, action_id: str, target: 
         "error": None,
         "mode": "REPLAY",
     }
+
+
 

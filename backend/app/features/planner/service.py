@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 from app.features.llm.api import call_llm
 from app.features.planner.prompt import SYSTEM_PROMPT, build_user_prompt
 from app.features.planner.schemas import PlannerInput, Proposal
+from app.shared.targets import parse_target
 
 
 def validate_proposal(proposal: Proposal, planner_input: PlannerInput) -> None:
@@ -40,9 +41,19 @@ def validate_proposal(proposal: Proposal, planner_input: PlannerInput) -> None:
         scope_targets = planner_input.scope.get("targets", [])
         inventory_hosts = [item.get("host") for item in planner_input.inventory if item.get("host")]
         valid_targets = set(scope_targets + inventory_hosts)
-        in_registered_network = False
         try:
-            target_ip = ipaddress.ip_address(proposal.target)
+            proposal_host = parse_target(proposal.target).host
+        except ValueError:
+            raise ValueError(f"Target '{proposal.target}' is not a valid host, IP or URL") from None
+        valid_hosts = set(inventory_hosts)
+        for entry in scope_targets:
+            try:
+                valid_hosts.add(parse_target(entry).host)
+            except ValueError:
+                continue
+        in_registered_network = proposal_host in valid_hosts
+        try:
+            target_ip = ipaddress.ip_address(proposal_host)
             for entry in scope_targets:
                 try:
                     if target_ip in ipaddress.ip_network(entry, strict=False):
@@ -93,6 +104,7 @@ def plan_next_action(
     planner_input: PlannerInput,
     run_id: Optional[str] = None,
     conn: Optional[sqlite3.Connection] = None,
+    mode: Optional[str] = None,
 ) -> Proposal:
     """Ask planner LLM for the next action and validate it.
 
@@ -105,6 +117,7 @@ def plan_next_action(
         user_input=user_prompt,
         run_id=run_id,
         conn=conn,
+        mode=mode,
     )
 
     try:
@@ -127,6 +140,7 @@ def plan_next_action(
         user_input=retry_input,
         run_id=run_id,
         conn=conn,
+        mode=mode,
     )
 
     try:
@@ -138,4 +152,6 @@ def plan_next_action(
 
     validate_proposal(proposal, planner_input)
     return proposal
+
+
 

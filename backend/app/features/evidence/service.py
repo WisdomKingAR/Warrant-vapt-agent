@@ -93,6 +93,29 @@ def _check_asset(finding: dict, inventory: List[Dict[str, Any]]) -> Optional[str
     return f"asset {host}:{port} not found in inventory"
 
 
+def _json_string_values(content: str) -> str:
+    """All string values of a JSON document, separated by NUL so a match cannot
+    span two different values. Returns an empty string for non JSON content."""
+    try:
+        data = json.loads(content)
+    except ValueError:
+        return ""
+    found: List[str] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, str):
+            found.append(node)
+        elif isinstance(node, dict):
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(data)
+    return "\x00".join(found)
+
+
 def _check_evidence(
     conn: sqlite3.Connection, finding: dict, ev: dict
 ) -> Tuple[Optional[str], str]:
@@ -120,8 +143,14 @@ def _check_evidence(
         return f"integrity check failed for {file_path}", content
 
     excerpt = ev.get("excerpt", "")
-    if normalize_whitespace(excerpt) not in normalize_whitespace(content):
-        return "evidence excerpt not found in raw output", content
+    needle = normalize_whitespace(excerpt)
+    if needle not in normalize_whitespace(content):
+        # A JSON file stores quotes and newlines escaped, so a verbatim HTML snippet
+        # such as <script src="main.js"> is not found by a plain text search.
+        # Also search the decoded string values of the same raw file.
+        decoded = _json_string_values(content)
+        if not decoded or needle not in normalize_whitespace(decoded):
+            return "evidence excerpt not found in raw output", content
 
     return None, content
 
@@ -245,3 +274,5 @@ def validate_evidence(data: Dict[str, Any]) -> Dict[str, List[str]]:
 def get_evidence(conn: sqlite3.Connection, evidence_id: str) -> Dict[str, Any]:
     """One evidence row from the database."""
     return raw_excerpt(conn, evidence_id)
+
+

@@ -12,6 +12,7 @@ evidence checker does not hard-fail — the runner logs a warning in that case.
 
 import json
 from typing import Any, Dict, List
+from urllib.parse import urlsplit
 
 _RISKCODE_TO_SEVERITY = {
     "0": "info",
@@ -23,6 +24,32 @@ _RISKCODE_TO_SEVERITY = {
     2: "medium",
     3: "high",
 }
+
+
+_RISK_TEXT = {"informational": "0", "info": "0", "low": "1", "medium": "2", "high": "3"}
+_CONFIDENCE_TEXT = {"false positive": "0", "low": "1", "medium": "2", "high": "3", "confirmed": "4"}
+
+
+def _normalize_api_alert(alert: Dict[str, Any]) -> Dict[str, Any]:
+    """Accept the shape ZAP's live API returns as well as the recorded fixtures.
+
+    The live API gives risk as text ("Medium"), confidence as text ("High"),
+    the address as url and the rule as pluginId. The fixtures use riskcode,
+    numeric confidence, uri and alertRef. Without this every live alert came out
+    with an empty asset and severity info, and then failed to store.
+    """
+    a = dict(alert)
+    if "riskcode" not in a and a.get("risk"):
+        first_word = str(a["risk"]).strip().lower().split(" ")[0]
+        a["riskcode"] = _RISK_TEXT.get(first_word, "0")
+    if not a.get("uri") and a.get("url"):
+        a["uri"] = a["url"]
+    confidence = str(a.get("confidence", "")).strip().lower()
+    if confidence in _CONFIDENCE_TEXT:
+        a["confidence"] = _CONFIDENCE_TEXT[confidence]
+    if "alertRef" not in a and a.get("pluginId"):
+        a["alertRef"] = str(a["pluginId"])
+    return a
 
 
 def parse_zap_alerts(
@@ -56,6 +83,7 @@ def parse_zap_alerts(
     for alert in alerts:
         if not isinstance(alert, dict):
             continue
+        alert = _normalize_api_alert(alert)
 
         riskcode = alert.get("riskcode", "0")
         severity = _RISKCODE_TO_SEVERITY.get(riskcode, "info")
@@ -76,14 +104,25 @@ def parse_zap_alerts(
         # Fall back to alert name so excerpt is never empty.
         excerpt = evidence_text if evidence_text else alert.get("name", alert.get("alert", ""))
 
-        asset: Dict[str, Any] = {"url": uri}
+        # The finding schema requires asset.host and rejects unknown keys. Without a
+        # host no ZAP finding could be stored, in REPLAY or LIVE.
+        host, port = "", None
+        try:
+            parts = urlsplit(uri)
+            host = parts.hostname or ""
+            port = parts.port or {"http": 80, "https": 443}.get(parts.scheme)
+        except ValueError:
+            pass
+        asset: Dict[str, Any] = {"host": host or "unknown", "port": port,
+                                 "protocol": "tcp", "url": uri}
         if param:
             asset["parameter"] = param
+        excerpt = excerpt[:1000]  # schema cap. A prefix is still verbatim raw output.
 
         finding: Dict[str, Any] = {
             "runId": run_id,
-            "title": alert.get("name") or alert.get("alert", "ZAP alert"),
-            "description": alert.get("description", ""),
+            "title": (alert.get("name") or alert.get("alert", "ZAP alert"))[:200],
+            "description": (alert.get("description", "") or "")[:2000],
             "asset": asset,
             "sources": [{
                 "tool": "zap",
@@ -104,9 +143,10 @@ def parse_zap_alerts(
             "cwe": cwe_list,
             "cve": [],
             "status": "suspected",
-            "confidence": confidence,
         }
         findings.append(finding)
 
     return findings
+
+
 

@@ -23,7 +23,11 @@ PROFILES = {
         "policy": "Default Policy",
     },
 }
+# The gateway and planner know this profile as zapActiveScan. Both names work.
+PROFILES["zapActiveScan"] = PROFILES["zapActive"]
 
 TIMEOUT_SECONDS = 600  # ZAP scans can be slow. Tune after first lab run.
 POLL_INTERVAL = 5       # seconds between progress polls
+
+
 

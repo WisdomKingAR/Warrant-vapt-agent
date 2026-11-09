@@ -1,5 +1,6 @@
 "use client";
 import React, { useState } from "react";
+import Link from "next/link";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 import { useScopeChat } from "./useScopeChat";
@@ -8,12 +9,13 @@ import { EmptyState } from "@/shared/ui/EmptyState";
 import { Badge } from "@/shared/ui/Badge";
 
 const TOOLS = ["nmap", "zap", "nikto"];
+const JUICE_SHOP = "http://localhost:3001";
 
 export function ScopeChatPage() {
   const { scope, checkResult, loading, error, submit, check } = useScopeChat();
   const [targets, setTargets] = useState("");
   const [exclusions, setExclusions] = useState("");
-  const [allowedTools, setAllowedTools] = useState<string[]>(["nmap"]);
+  const [allowedTools, setAllowedTools] = useState<string[]>(["nmap", "zap"]);
   const [checkTarget, setCheckTarget] = useState("");
 
   function toggleTool(t: string) {
@@ -25,11 +27,13 @@ export function ScopeChatPage() {
       <section className="screen-column">
         <h1 className="screen-heading">Register an authorized scope</h1>
         {error && <div role="alert"><Banner variant="error" message={error} /></div>}
-        <p className="page-note">Targets define where Warrant may act. Exclusions always remain blocked.</p>
+        <p className="page-note">Targets define where Warrant may act. Exclusions always remain blocked.
+          A target can be an address, a range, a host name, or a web address with a port such as <code>{JUICE_SHOP}</code>.
+          Scope is decided by host, so the port tells the web tools which service to scan.</p>
         <div className="form-stack">
           <label className="field-label" htmlFor="scope-targets">Targets, one per line</label>
           <textarea value={targets} onChange={e => setTargets(e.target.value)}
-            id="scope-targets" rows={4} className="text-area" aria-required="true" placeholder="192.0.2.10&#10;example.test" />
+            id="scope-targets" rows={4} className="text-area" aria-required="true" placeholder="http://localhost:3001&#10;192.0.2.10" />
           <label className="field-label" htmlFor="scope-exclusions">Exclusions, one per line</label>
           <textarea value={exclusions} onChange={e => setExclusions(e.target.value)}
             id="scope-exclusions" rows={2} className="text-area" placeholder="192.0.2.25" />
@@ -41,6 +45,10 @@ export function ScopeChatPage() {
               </label>
             ))}
           </div>
+          <Button variant="secondary" onClick={() => { setTargets(JUICE_SHOP); setAllowedTools(["nmap", "zap"]); }}>
+            Fill in the Juice Shop example
+          </Button>
+          <p className="page-note">Nikto must be installed on this computer before you tick it. Nmap and ZAP are enough for a first test.</p>
           <Button variant="primary" loading={loading} disabled={!targets.trim() || allowedTools.length === 0}
             onClick={() => submit(targets.split("\n").map(x => x.trim()).filter(Boolean), exclusions.split("\n").map(x => x.trim()).filter(Boolean), allowedTools)}>
             Register scope
@@ -74,10 +82,15 @@ export function ScopeChatPage() {
             <p style={{ marginTop: "var(--space-3)" }}><strong>Exclusions</strong></p>
             {scope.exclusions.length ? <ul>{scope.exclusions.map(item => <li key={item}><code>{item}</code></li>)}</ul> : <p>None</p>}
             <p style={{ marginTop: "var(--space-3)" }}><strong>Allowed tools</strong> {scope.allowedTools.join(", ")}</p>
+            <p style={{ marginTop: "var(--space-4)" }}>
+              <Link href="/run" className="button-link">Next: plan and run →</Link>
+            </p>
           </div>
         )}
       </section>
     </div>
   );
 }
+
+
 

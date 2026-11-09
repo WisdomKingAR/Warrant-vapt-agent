@@ -1,4 +1,4 @@
-﻿"""HTTP router for /runs â€” create, stop, execute actions, and poll status.
+"""HTTP router for /runs â€” create, stop, execute actions, and poll status.
 
 Docs reference: docs/12 step 3.1, docs/06 error shape.
 Rate limiting: 30 requests per minute per IP on write routes.
@@ -12,12 +12,17 @@ from fastapi import APIRouter, HTTPException, status
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+import logging
+
+from app.features.audit.api import record_entry
 from app.features.runs.adapters import ADAPTERS
 from app.features.runs.service import create_run, execute_action, stop_run
 from app.features.gateway.service import ActionGate, TaintMarker
 from app.features.approvals.service import ApprovalQueue
+from app.shared.clock import utc_now_string
 from app.shared.db import get_conn
 
+logger = logging.getLogger("warrant.runs")
 router = APIRouter(prefix="/runs", tags=["runs"])
 
 
@@ -149,7 +154,7 @@ async def get_run(run_id: str) -> dict:
                 detail={"error": "runNotFound", "runId": run_id},
             )
         actions = conn.execute(
-            "SELECT * FROM actions WHERE runId = ? ORDER BY startedAt", (run_id,)
+            "SELECT * FROM actions WHERE runId = ? ORDER BY actionId", (run_id,)
         ).fetchall()
         run_dict = dict(row)
         run_dict["actions"] = [dict(a) for a in actions]
@@ -200,9 +205,27 @@ async def start_loop(run_id: str) -> dict:
                 worker, run_id, scope_id, gate, approvals,
                 adapters=ADAPTERS, sink=sink,
             )
+        except Exception as exc:  # noqa: BLE001
+            # Without this the run stays "running" forever and the UI polls a
+            # run that will never finish. Record why instead.
+            logger.exception("Run loop crashed for %s", run_id)
+            detail = f"{type(exc).__name__}: {str(exc)[:300]}"
+            worker.execute(
+                "UPDATE runs SET status = 'stopped', stopReason = 'loopError', "
+                "stopDetail = ?, endedAt = ? WHERE runId = ? AND status = 'running'",
+                (detail, utc_now_string(), run_id),
+            )
+            worker.commit()
+            record_entry(worker, actor="loop", event="runStopped",
+                         payload={"runId": run_id, "reason": "loopError", "detail": detail})
+            sink.emit({"type": "runStopped", "runId": run_id,
+                       "stopReason": "loopError", "stopDetail": detail})
+            return "loopError"
         finally:
             worker.close()
 
     stop_reason = await run_in_threadpool(_work)
     return {"runId": run_id, "stopReason": stop_reason}
+
+
 

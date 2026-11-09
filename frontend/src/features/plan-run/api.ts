@@ -1,5 +1,5 @@
 import { api } from "@/shared/api/client";
-import type { Run } from "./types";
+import type { Run, ScopeSummary, Readiness } from "./types";
 
 export const postRun = (scopeId: string, request: string, mode: string) =>
   api<Run>("/api/runs/", { method: "POST", body: JSON.stringify({ scopeId, request, mode }) });
@@ -8,6 +8,10 @@ export const startRunLoop = (runId: string) =>
   api<{ runId: string; stopReason: string }>(`/api/runs/${runId}/loop`, { method: "POST" });
 
 export const getRun = (runId: string) => api<Run>(`/api/runs/${runId}`);
+
+export const getScopeSummary = (scopeId: string) => api<ScopeSummary>(`/api/scope/${scopeId}`);
+
+export const getReadiness = () => api<Readiness>("/api/integrations/readiness");
 
 export const postStop = (runId: string) =>
   api<{ runId: string; stopReason: string }>(`/api/runs/${runId}/stop`, { method: "POST", body: JSON.stringify({ reason: "analystStopped" }) });
@@ -26,4 +30,6 @@ export const postImport = (scopeId: string, format: string, file: File) => {
   body.set("file", file);
   return api<ImportResult>(`/api/import/${format}`, { method: "POST", body });
 };
+
+
 

@@ -29,8 +29,12 @@ def call_llm(
     run_id: Optional[str] = None,
     model: Optional[str] = None,
     conn: Optional[sqlite3.Connection] = None,
+    mode: Optional[str] = None,
 ) -> Tuple[Dict[str, Any], LLMCallRecord]:
-    """Invoke the model router for a structured JSON task."""
+    """Invoke the model router for a structured JSON task.
+
+    mode is the run mode (LIVE or REPLAY). It overrides the LLM_MODE variable.
+    """
     router = get_default_router()
     return router.call_json(
         role=role,
@@ -39,6 +43,7 @@ def call_llm(
         run_id=run_id,
         model=model,
         conn=conn,
+        mode=mode,
     )
 
 
@@ -49,4 +54,6 @@ __all__ = [
     "make_cache_key",
     "redact_text",
 ]
+
+
 

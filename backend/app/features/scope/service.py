@@ -21,21 +21,56 @@ import sqlite3
 from app.features.audit.api import record_entry
 from app.shared.clock import utc_now_string
 from app.shared.ids import make_id
+from app.shared.targets import has_service_part, parse_target, web_url
 
 Resolver = object
 _HOSTNAME_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
 
+def _valid_hostname(hostname: str) -> bool:
+    return not (len(hostname) > 253 or not hostname
+                or any(not _HOSTNAME_LABEL.fullmatch(label) for label in hostname.split(".")))
+
+
 def _normalize_scope_entry(entry: str) -> str:
+    """Accept an IP, a CIDR, a hostname, host:port, or an http(s) URL.
+
+    Service entries such as http://localhost:3001 are stored as scheme://host[:port].
+    Scope decisions use the host only, so the port records which web service the
+    analyst means and what the web tools should scan.
+    """
     value = entry.strip()
     try:
         return str(ipaddress.ip_network(value, strict=False))
     except ValueError:
-        hostname = value.rstrip(".").lower()
-        if (len(hostname) > 253 or not hostname
-                or any(not _HOSTNAME_LABEL.fullmatch(label) for label in hostname.split("."))):
-            raise ValueError(f"invalid scope target: {entry}")
-        return hostname
+        pass
+    if has_service_part(value):
+        try:
+            host = parse_target(value).host
+            if _ip_literal(host) is None and not _valid_hostname(host):
+                raise ValueError("bad host")
+            return web_url(value)
+        except ValueError:
+            raise ValueError(f"invalid scope target: {entry}") from None
+    hostname = value.rstrip(".").lower()
+    if not _valid_hostname(hostname):
+        raise ValueError(f"invalid scope target: {entry}")
+    return hostname
+
+
+def _ip_literal(host: str):
+    try:
+        return str(ipaddress.ip_address(host))
+    except ValueError:
+        return None
+
+
+def _entry_host(entry: str) -> str:
+    """Host part of a non network entry (hostname, host:port or URL)."""
+    try:
+        return parse_target(entry).host
+    except ValueError:
+        return entry
 
 
 def _is_network(entry: str) -> bool:
@@ -115,12 +150,24 @@ def get_scope(conn: sqlite3.Connection, scope_id: str) -> dict:
     return scope_record(conn, scope_id)
 
 
+def _networks_for(entries: list) -> list:
+    nets = []
+    for entry in entries:
+        if _is_network(entry):
+            nets.append(ipaddress.ip_network(entry, strict=False))
+            continue
+        literal = _ip_literal(_entry_host(entry))
+        if literal:  # a service entry such as http://127.0.0.1:3001
+            nets.append(ipaddress.ip_network(literal))
+    return nets
+
+
 def _in_scope_networks(scope: dict) -> list:
-    return [ipaddress.ip_network(t, strict=False) for t in scope["targets"] if _is_network(t)]
+    return _networks_for(scope["targets"])
 
 
 def _excluded_networks(scope: dict) -> list:
-    return [ipaddress.ip_network(e, strict=False) for e in scope["exclusions"] if _is_network(e)]
+    return _networks_for(scope["exclusions"])
 
 
 def _contained(addresses: list, networks: list) -> bool:
@@ -139,12 +186,20 @@ def check_target(
     scope = scope_record(conn, scope_id)
     include_nets = _in_scope_networks(scope)
     exclude_nets = _excluded_networks(scope)
-    normalized_target = target.strip().rstrip(".").lower()
-    try:
-        addresses = [str(ipaddress.ip_address(target))]
+    # Host level check: a URL or host:port is reduced to its host first. A bad
+    # string raises ValueError and an unresolvable name raises OSError, which the
+    # HTTP router and the gateway both turn into a clean answer.
+    # The gateway and run service pass resolver=None, which used to override the
+    # default and crash every host name target (only IP targets worked live).
+    resolver = resolver or _default_resolver
+    host = parse_target(target).host
+    normalized_target = host
+    literal = _ip_literal(host)
+    if literal:
+        addresses = [literal]
         is_literal = True
-    except ValueError:
-        addresses = [str(a) for a in resolver(target)]
+    else:
+        addresses = [str(a) for a in resolver(host)]
         is_literal = False
 
     if not addresses:
@@ -152,8 +207,8 @@ def check_target(
                 "resolvedAddresses": []}
 
     resolved = addresses if is_literal else addresses
-    target_hosts = {entry for entry in scope["targets"] if not _is_network(entry)}
-    excluded_hosts = {entry for entry in scope["exclusions"] if not _is_network(entry)}
+    target_hosts = {_entry_host(entry) for entry in scope["targets"] if not _is_network(entry)}
+    excluded_hosts = {_entry_host(entry) for entry in scope["exclusions"] if not _is_network(entry)}
     if any(ipaddress.ip_address(a) in net for a in resolved for net in exclude_nets):
         return {"decision": "DENY", "decisionReason": "excluded",
                 "resolvedAddresses": resolved}
@@ -168,7 +223,20 @@ def check_target(
         return {"decision": "DENY", "decisionReason": "excluded",
                 "resolvedAddresses": resolved}
     if normalized_target not in target_hosts and not _contained(resolved, include_nets):
-        return {"decision": "DENY", "decisionReason": "outOfScope",
-                "resolvedAddresses": resolved}
+        # A tool may report the address a registered hostname resolves to, for
+        # example 127.0.0.1 for localhost. That address counts as in scope.
+        hostname_addresses: set = set()
+        for name in target_hosts:
+            if _ip_literal(name):
+                continue
+            try:
+                hostname_addresses.update(str(a) for a in resolver(name))
+            except OSError:
+                continue
+        if not (resolved and set(resolved) <= hostname_addresses):
+            return {"decision": "DENY", "decisionReason": "outOfScope",
+                    "resolvedAddresses": resolved}
     return {"decision": "ALLOW", "decisionReason": "inScope",
             "resolvedAddresses": resolved}
+
+

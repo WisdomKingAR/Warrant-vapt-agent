@@ -69,6 +69,18 @@ def _action_id(conn: sqlite3.Connection, run_id: str) -> str:
     return make_id("A", row["n"] + 1)
 
 
+def _save_plan(conn: sqlite3.Connection, action_id: str, action: dict) -> None:
+    """Keep the planner's reasons on the action row so the plan stays visible."""
+    based_on = action.get("basedOn")
+    conn.execute(
+        "UPDATE actions SET rationale = ?, basedOn = ?, expectedEvidence = ? WHERE actionId = ?",
+        (action.get("rationale") or None,
+         json.dumps(based_on) if based_on else None,
+         action.get("expectedEvidence") or None,
+         action_id),
+    )
+
+
 def execute_action(
     conn: sqlite3.Connection,
     *,
@@ -98,6 +110,7 @@ def execute_action(
             (action_id, runId, tool, target, profile, json.dumps(parameters),
              action_hash, decision["reason"], decision["reason"]),
         )
+        _save_plan(conn, action_id, action)
         conn.commit()
         return {"actionId": action_id, "status": "denied",
                 "reason": decision["reason"]}
@@ -110,13 +123,14 @@ def execute_action(
             (action_id, runId, tool, target, profile, json.dumps(parameters),
              action_hash, decision["reason"]),
         )
-        approvals.create_held(
+        held = approvals.create_held(
             runId=runId, actionId=action_id, tool=tool, target=target,
             profile=profile, actionHash=action_hash,
         )
+        _save_plan(conn, action_id, action)
         conn.commit()
         if sink:
-            sink.emit({"type": "approvalRequested", "approvalId": None,
+            sink.emit({"type": "approvalRequested", "approvalId": held.get("approvalId"),
                        "actionSummary": f"{tool} {profile} {target}"})
         return {"actionId": action_id, "status": "held",
                 "reason": decision["reason"]}
@@ -132,6 +146,7 @@ def execute_action(
             (action_id, runId, tool, target, profile, json.dumps(parameters),
              action_hash, decision["reason"], "no adapter registered for tool"),
         )
+        _save_plan(conn, action_id, action)
         conn.commit()
         return {"actionId": action_id, "status": "failed",
                 "error": "no adapter registered for tool"}
@@ -144,6 +159,7 @@ def execute_action(
         (action_id, runId, tool, target, profile, json.dumps(parameters),
          action_hash, decision["reason"], started_at),
     )
+    _save_plan(conn, action_id, action)
     conn.commit()
     record_entry(conn, actor="adapters", event="actionStarted",
                  payload={"actionId": action_id, "tool": tool,
@@ -208,3 +224,5 @@ def execute_action(
 
 def _raw_count(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) AS n FROM rawOutputs").fetchone()["n"]
+
+

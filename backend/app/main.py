@@ -14,9 +14,13 @@ import logging
 import os
 import time
 import uuid
-from collections import defaultdict
 from contextlib import asynccontextmanager
 from typing import Dict
+
+from app.shared.envfile import load_env_files
+
+# Read backend/.env or backend/app.env before anything reads a setting.
+load_env_files()  # noqa: E402
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.exceptions import RequestValidationError
@@ -47,7 +51,7 @@ logger = logging.getLogger("warrant.api")
 # ---- Rate limit state (in-process, per IP, reset each minute) --------------- #
 
 _RATE_LIMIT_WINDOW = 60  # seconds
-_RATE_LIMITS: Dict[str, Dict] = {}  # {ip: {count: int, window_start: float}}
+_RATE_LIMITS: Dict[tuple, Dict] = {}  # {(ip, prefix): {count: int, window_start: float}}
 
 _LIMITS_BY_PREFIX = {
     "/api/human": 20,
@@ -90,19 +94,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Warrant API", version="0.1.0", lifespan=lifespan)
 
-# CORS goes LAST so it wraps everything, including 429 and 500 replies.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
 # Rate limiting middleware.
-_RATE_LIMITS: Dict[tuple, Dict] = {}
-
 @app.middleware("http")
 async def rate_limit(request: Request, call_next):
     path = request.url.path
@@ -137,6 +129,18 @@ async def request_context(request: Request, call_next):
         response = await _unhandled(request, exc)
     response.headers["X-Request-ID"] = request.state.request_id
     return response
+
+
+# Middleware order matters. Starlette makes the LAST one added the OUTERMOST.
+# CORS is added after the others on purpose, so that 429 and 500 replies carry
+# CORS headers. Otherwise the browser hides them behind "Failed to fetch".
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 # Mount all feature routers under /api.
@@ -229,4 +233,6 @@ async def _validation_error(request: Request, exc: RequestValidationError) -> JS
             request_id=getattr(request.state, "request_id", "unknown"),
         ),
     )
+
+
 

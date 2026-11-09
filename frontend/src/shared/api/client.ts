@@ -22,6 +22,11 @@ export class WarrantApiError extends Error {
   }
 }
 
+/** A readable message for any thrown value, without the "WarrantApiError:" prefix. */
+export function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const { headers, ...rest } = options;
   const hasBody = rest.body !== undefined && rest.body !== null;
@@ -60,3 +65,5 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 
   return res.json() as Promise<T>;
 }
+
+

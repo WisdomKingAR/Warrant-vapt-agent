@@ -18,6 +18,7 @@ import sqlite3
 from app.features.audit.api import record_entry
 from app.features.scope.api import check_target
 from app.shared.hashing import sha256_hex
+from app.shared.targets import parse_target
 
 # Provisional classification table, docs/05 section 2. niktoDefault may be
 # reclassified active if the organizers say Nikto counts as an active scan.
@@ -133,7 +134,29 @@ class ActionGate:
         except LookupError:
             return False
         written = list(scope["targets"]) + list(scope["exclusions"])
-        return target in written
+        try:
+            host = parse_target(target).host
+        except ValueError:
+            host = target
+        for entry in written:
+            if entry == target or entry == host:
+                return True
+            try:
+                network = ipaddress.ip_network(entry, strict=False)
+            except ValueError:
+                # hostname, host:port or URL entry: the analyst wrote this host
+                try:
+                    entry_host = parse_target(entry).host
+                except ValueError:
+                    entry_host = entry
+                if entry_host == host:
+                    return True
+                continue
+            # A single address entry such as 127.0.0.1/32 is the analyst naming
+            # that host. A range is not, so range members stay tool chosen.
+            if network.num_addresses == 1 and str(network.network_address) == host:
+                return True
+        return False
 
     def decide(self, tool: str, target: str, profile: str, parameters: dict, *, resolver=None) -> dict:
         decision = self._decide(tool, target, profile, parameters, resolver=resolver)
@@ -156,13 +179,24 @@ class ActionGate:
         if profile not in PROFILES[tool]:
             return {"decision": "DENY", "reason": "unknownProfile", "flagged": False}
 
-        scope_check = check_target(self._conn, self._scope_id, target, resolver=resolver)
+        try:
+            scope_check = check_target(self._conn, self._scope_id, target, resolver=resolver)
+        except ValueError:
+            return {"decision": "DENY", "reason": "invalidTarget", "flagged": False}
+        except OSError:
+            return {"decision": "DENY", "reason": "unresolvableHost", "flagged": False}
         if scope_check["decision"] == "DENY":
             return {"decision": "DENY", "reason": scope_check["decisionReason"], "flagged": False}
 
         # Exact naming by tool output is the hard control: a named host the
         # analyst never wrote is a proposed new target and is denied.
-        named_by_tool = self._taints.is_named(target)
+        try:
+            target_host = parse_target(target).host
+        except ValueError:
+            target_host = target
+        named_by_tool = self._taints.is_named(target) or (
+            target_host != target and self._taints.is_named(target_host)
+        )
         if named_by_tool and not self._literally_registered(target):
             return {"decision": "DENY", "reason": "taintedTarget", "flagged": True}
         flagged = self._taints.is_tainted(target)
@@ -182,3 +216,5 @@ class ActionGate:
     def _scope(self) -> dict:
         from app.features.scope.api import scope_record
         return scope_record(self._conn, self._scope_id)
+
+

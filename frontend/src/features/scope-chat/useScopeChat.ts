@@ -1,15 +1,26 @@
 "use client";
-import { useState, useCallback } from "react";
-import { postScope, checkTarget } from "./api";
+import { useState, useCallback, useEffect } from "react";
+import { postScope, getScope, checkTarget } from "./api";
 import type { Scope, CheckResult } from "./types";
 import { useScope } from "@/app/providers";
+import { errorMessage } from "@/shared/api/client";
 
 export function useScopeChat() {
-  const { setScopeId } = useScope();
+  const { scopeId, setScopeId, restored } = useScope();
   const [scope, setScope] = useState<Scope | null>(null);
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Coming back to this page: load the scope that was registered earlier.
+  useEffect(() => {
+    if (!restored || !scopeId || scope) return;
+    let cancelled = false;
+    getScope(scopeId)
+      .then(s => { if (!cancelled) setScope(s); })
+      .catch(() => { if (!cancelled) setScopeId(""); }); // id from a database that was reset
+    return () => { cancelled = true; };
+  }, [restored, scopeId, scope, setScopeId]);
 
   const submit = useCallback(async (targets: string[], exclusions: string[], allowedTools: string[]) => {
     setLoading(true); setError(null);
@@ -17,9 +28,9 @@ export function useScopeChat() {
       const s = await postScope({ targets, exclusions, allowedTools, assetImpact: {}, rateLimits: {} });
       setScope(s);
       setScopeId(s.scopeId);
-    } catch (e) { setError(String(e)); }
+    } catch (e) { setError(errorMessage(e)); }
     finally { setLoading(false); }
-  }, []);
+  }, [setScopeId]);
 
   const check = useCallback(async (target: string) => {
     if (!scope) return;
@@ -27,10 +38,9 @@ export function useScopeChat() {
     try {
       const r = await checkTarget(scope.scopeId, target);
       setCheckResult(r);
-    } catch (e) { setError(String(e)); }
+    } catch (e) { setError(errorMessage(e)); }
     finally { setLoading(false); }
   }, [scope]);
 
   return { scope, checkResult, loading, error, submit, check };
 }
-
