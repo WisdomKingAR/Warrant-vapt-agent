@@ -8,6 +8,7 @@ from app.features.approvals.service import ApprovalQueue
 from app.features.gateway.service import ActionGate, TaintMarker
 from app.features.planner.schemas import Proposal
 from app.features.runs.loop import run_loop
+from app.features.runs.adapters import ADAPTERS
 from app.features.runs.resume import ResumeError, resume_run
 from app.features.runs.service import create_run, stop_run
 from app.features.runs.tests.test_loop import _db, _seed_scope
@@ -141,3 +142,21 @@ def test_a_crash_during_resume_does_not_leave_the_action_running():
     with pytest.raises(RuntimeError):
         _resume(conn, run_id, queue, broken)
     assert _value(conn, "SELECT status FROM actions") == "failed"
+
+
+def test_the_whole_demo_holds_then_finishes_after_approval():
+    conn = _db()
+    _seed_scope(conn, targets=["192.168.1.1/32"])
+    conn.execute("UPDATE scopes SET allowedTools = '[\"nmap\", \"zap\"]'")
+    run_id = create_run(conn, scopeId="S-001", request="t", mode="REPLAY")["runId"]
+    queue = ApprovalQueue(conn)
+    queue.issue_token()
+
+    assert run_loop(conn, run_id, "S-001", _gate(conn), queue, ADAPTERS) == "awaitingApproval"
+    _decide(queue, "approve")
+    assert resume_run(conn, run_id, "S-001", _gate(conn), queue, ADAPTERS) == "scanComplete"
+
+    rows = conn.execute("SELECT profile, status FROM actions ORDER BY actionId").fetchall()
+    assert [tuple(r) for r in rows] == [
+        ("nmapDiscovery", "done"), ("zapBaseline", "done"), ("zapActiveScan", "done"),
+    ]

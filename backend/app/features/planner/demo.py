@@ -21,6 +21,8 @@ def demo_proposal(state: PlannerInput) -> Optional[Proposal]:
     done = {(item["tool"], item["profile"]) for item in state.history}
     for step in json.loads(_STEPS.read_text(encoding="utf-8")):
         if step["tool"] in state.allowedTools and (step["tool"], step["profile"]) not in done:
-            return Proposal.model_validate(step)
+            # Later steps must say which observation they build on.
+            known = [item["id"] for item in state.findings + state.inventory if item.get("id")]
+            return Proposal.model_validate({**step, "basedOn": known[:1]})
     return Proposal(decision="stop", stopReason="scanComplete",
                     rationale="Scripted demo. Every planned step has been handled.")
