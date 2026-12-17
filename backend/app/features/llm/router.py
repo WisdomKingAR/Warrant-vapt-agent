@@ -136,7 +136,7 @@ class ModelRouter:
         self._call_counts[run_key] = current_calls + 1
         self._total_calls += 1
 
-        call_id = make_id("L", self._total_calls)
+        call_id = make_id("L", self._next_call_number(conn))
         record = LLMCallRecord(
             llmCallId=call_id,
             runId=run_id,
@@ -155,6 +155,15 @@ class ModelRouter:
         # Remove internal token metadata if present before returning
         clean_result = {k: v for k, v in result.items() if not k.startswith("_")}
         return clean_result, record
+
+    def _next_call_number(self, conn: Optional[sqlite3.Connection]) -> int:
+        """Continue from the saved ids. The counter in memory restarts with the backend."""
+        if conn is None:
+            return self._total_calls
+        row = conn.execute(
+            "SELECT COALESCE(MAX(CAST(SUBSTR(llmCallId, 3) AS INTEGER)), 0) FROM llmCalls"
+        ).fetchone()
+        return row[0] + 1
 
     def _select_model(self, role: str) -> str:
         if role in _GEMINI_ROLES:

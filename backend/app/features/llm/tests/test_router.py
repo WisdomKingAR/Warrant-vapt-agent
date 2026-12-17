@@ -158,3 +158,18 @@ def test_router_mock_live_call(tmp_path, monkeypatch):
     # Live call must be written to cache for future replay
     cached = router.cache.get(record.cacheKey)
     assert cached == {"decision": "act", "tool": "zap"}
+
+
+def test_call_ids_continue_after_a_restart(tmp_path):
+    """A new router on a saved database must not reuse an existing id."""
+    conn = connect(tmp_path / "test.db")
+    create_tables(conn)
+    key = make_cache_key("antithesis", "openrouter/auto", "s", "u")
+    ids = []
+    for _ in range(2):  # each router stands for one backend process
+        router = ModelRouter(cache_dir=tmp_path, budget=10)
+        router.cache.set(key, {"ok": True})
+        _, record = router.call_json(role="antithesis", system_prompt="s", user_input="u", conn=conn)
+        ids.append(record.llmCallId)
+
+    assert ids == ["L-0001", "L-0002"]
