@@ -11,7 +11,7 @@ import socket
 import sqlite3
 import threading
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
@@ -331,7 +331,9 @@ def test_run_records_why_the_planner_failed(conn):
     scope = _scope(conn, ["192.168.1.1"], tools=["nmap"])
     run = create_run(conn, scopeId=scope["scopeId"], request="t", mode="REPLAY")
     sink = type("S", (), {"events": [], "emit": lambda self, e: self.events.append(e)})()
-    with patch("app.features.runs.loop.get_next_proposal", side_effect=RuntimeError("REPLAY cache miss")):
+    # Patch the globals of the function under test. Another test reloads app modules.
+    failing = MagicMock(side_effect=RuntimeError("REPLAY cache miss"))
+    with patch.dict(run_loop.__globals__, {"get_next_proposal": failing}):
         reason = run_loop(conn, run["runId"], scope["scopeId"], _gate(conn, scope),
                           ApprovalQueue(conn), {}, sink=sink)
     assert reason == "errorThreshold"

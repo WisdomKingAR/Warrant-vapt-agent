@@ -10,6 +10,7 @@ import sqlite3
 from typing import Any, Dict, List, Optional
 
 from app.features.llm.api import call_llm
+from app.features.planner.demo import demo_proposal
 from app.features.planner.prompt import SYSTEM_PROMPT, build_user_prompt
 from app.features.planner.schemas import PlannerInput, Proposal
 from app.shared.targets import parse_target
