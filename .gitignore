@@ -22,3 +22,4 @@ backend/.env
 fixes/
 fixtures/llm_cache/
 *.db
+backend/reports/

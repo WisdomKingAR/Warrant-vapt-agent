@@ -43,50 +43,42 @@ SQLite (single file, no external DB)
 
 ### Prerequisites
 
-- Python 3.11+
-- Node.js 20+
-- (Optional) Nmap, OWASP ZAP, Nikto binaries for LIVE runs
+- Windows with PowerShell, Python 3.11 and Node.js 20+
+- (Optional) Nmap, OWASP ZAP and Nikto for LIVE runs
 
-### Backend
+### First time setup
 
-```bash
+```powershell
 cd backend
-python -m venv .venv
-.venv\Scripts\activate          # Windows
-pip install -r requirements.txt
-$env:LLM_MODE = "REPLAY"
-python -m uvicorn app.main:app --reload --port 8000
-```
-
-Human token is printed to the terminal on startup. Copy it.
-
-### Frontend
-
-```bash
-cd frontend
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+cd ..\frontend
 npm install
-npm run dev
+cd ..
 ```
 
-Open `http://localhost:3000`.
+### Start
 
-### REPLAY mode (default)
-
-No live tools or LLM keys required. Set `LLM_MODE=REPLAY` (default) and seed the cache if needed:
-
-```bash
-python tools/seed_llm_cache.py
+```powershell
+.\start.ps1
 ```
+
+This starts both servers and opens `http://localhost:3000`. The human approval token is printed in the same window. Press Ctrl+C to stop.
+
+### Try the demo
+
+The demo needs no scanners, model or API key. Its plan is written by the project team and its scan results are recorded fixtures.
+
+1. On Scope, press **Fill in the demo target**, then **Register scope**.
+2. On Run, keep REPLAY, type a request and press **Start run**.
+3. The run pauses at the active scan. Open Approvals, paste the token, give a reason and approve.
+4. Read the results on Findings. On Report, type the run ID shown on the Run page to generate the report.
 
 ---
 
 ## 4. Environment variables
 
-A full annotated checklist lives in `backend/.env.example`. Copy it to `backend/.env` and fill in values. The backend does not read `.env` files on its own, so export the variables in the shell first:
-
-```bash
-set -a; source backend/.env; set +a
-```
+A full annotated checklist lives in `backend/.env.example`. Copy it to `backend/.env` and fill in values. The backend reads that file at startup. A variable already set in the shell wins.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -110,12 +102,12 @@ set -a; source backend/.env; set +a
 
 ## 5. Running tests
 
-```bash
+```powershell
 cd backend
-python -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-192 backend unit and feature tests pass, excluding the HTTP TestClient integration module, which cannot initialize its Windows socket pair in this sandbox. An isolated REPLAY workflow from scope registration through HTML report generation passes. The OpenAPI route list imports successfully. Frontend type checking and production build pass. Live scanner and NVD calls have not been run.
+Last measured on 17 Dec 2026: 257 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. LIVE scanner and model calls were not exercised in that pass.
 
 ---
 
@@ -139,6 +131,8 @@ python -m pytest -q
 | Scope registration and CIDR enforcement | implemented |
 | ActionGate (ALLOW / DENY / HOLD) | implemented |
 | Human approval queue and token | implemented |
+| Resume after approve or reject, one run per approval | implemented |
+| Scripted demo plan for 192.168.1.1 | implemented |
 | Audit chain (hash-chained, verify endpoint) | implemented |
 | LLM router (REPLAY cache, redaction, budget) | implemented |
 | Planner (Proposal schema, 6 validation rules) | implemented |
@@ -165,7 +159,7 @@ python -m pytest -q
 Every run displays a mode badge: **LIVE**, **REPLAY**, or **IMPORT**.
 
 - LIVE: real tool binary called, real LLM API called
-- REPLAY: fixture XML / JSON replayed, LLM response from disk cache
+- REPLAY: fixture XML / JSON replayed. The demo target uses a plan written by the project team. Other targets need a matching recorded model answer
 - IMPORT: analyst uploaded existing tool output
 
 ---
