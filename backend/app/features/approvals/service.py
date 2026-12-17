@@ -112,7 +112,8 @@ class ApprovalQueue:
 
     def pending(self) -> list:
         rows = self._conn.execute(
-            "SELECT * FROM approvals WHERE decision IS NULL ORDER BY requestedAt"
+            "SELECT * FROM approvals WHERE decision IS NULL AND runId NOT IN "
+            "(SELECT runId FROM runs WHERE status = 'stopped') ORDER BY requestedAt"
         ).fetchall()
         return [dict(r) for r in rows]
 

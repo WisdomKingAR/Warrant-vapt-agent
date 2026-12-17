@@ -9,7 +9,7 @@ from app.features.gateway.service import ActionGate, TaintMarker
 from app.features.planner.schemas import Proposal
 from app.features.runs.loop import run_loop
 from app.features.runs.resume import ResumeError, resume_run
-from app.features.runs.service import create_run
+from app.features.runs.service import create_run, stop_run
 from app.features.runs.tests.test_loop import _db, _seed_scope
 
 ACTIVE = Proposal(decision="runTool", tool="zap", target="192.168.1.1",
@@ -105,3 +105,39 @@ def test_scope_change_after_approval_still_denies():
     _resume(conn, run_id, queue, adapter)
     assert adapter.calls == 0
     assert _value(conn, "SELECT status FROM actions") == "denied"
+
+
+def test_a_run_stopped_mid_loop_stays_stopped():
+    conn = _db()
+    _seed_scope(conn)
+    conn.execute("UPDATE scopes SET allowedTools = '[\"zap\"]'")
+    run_id = create_run(conn, scopeId="S-001", request="t", mode="REPLAY")["runId"]
+    queue = ApprovalQueue(conn)
+    queue.issue_token()
+
+    def stop_while_planning(*_args, **_kwargs):
+        stop_run(conn, run_id, reason="analystStopped")
+        return ACTIVE
+
+    with patch(PLANNER, side_effect=stop_while_planning):
+        run_loop(conn, run_id, "S-001", _gate(conn), queue, {})
+    assert _value(conn, "SELECT status FROM runs") == "stopped"
+    assert queue.pending() == []
+
+
+def test_stopping_a_held_run_drops_its_pending_approval():
+    conn, run_id, queue, _ = _held_run()
+    stop_run(conn, run_id, reason="analystStopped")
+    assert queue.pending() == []
+
+
+def test_a_crash_during_resume_does_not_leave_the_action_running():
+    conn, run_id, queue, _ = _held_run()
+    _decide(queue, "approve")
+
+    def broken(_action):
+        raise RuntimeError("scanner unreachable")
+
+    with pytest.raises(RuntimeError):
+        _resume(conn, run_id, queue, broken)
+    assert _value(conn, "SELECT status FROM actions") == "failed"

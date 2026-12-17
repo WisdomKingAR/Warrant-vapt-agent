@@ -95,6 +95,11 @@ def build_run_state(conn: sqlite3.Connection, run_id: str, scope_id: str) -> Pla
     )
 
 
+def _stopped_by_analyst(conn: sqlite3.Connection, run_id: str) -> bool:
+    row = conn.execute("SELECT status FROM runs WHERE runId = ?", (run_id,)).fetchone()
+    return row is not None and row["status"] == "stopped"
+
+
 def run_loop(
     conn: sqlite3.Connection,
     run_id: str,
@@ -117,6 +122,9 @@ def run_loop(
     run_mode = mode_row["mode"] if mode_row else None
 
     while iterations < MAX_ITERATIONS:
+        if _stopped_by_analyst(conn, run_id):
+            return "analystStopped"
+
         run_state = build_run_state(conn, run_id, scope_id)
 
         if run_state.budgets.get("llmCallsLeft", 0) <= 0:
@@ -153,6 +161,10 @@ def run_loop(
             _stop(conn, run_id, reason, sink)
             return reason
 
+        # Stop may have been pressed while the planner was thinking.
+        if _stopped_by_analyst(conn, run_id):
+            return "analystStopped"
+
         # Execute action
         action = proposal.model_dump()
 
@@ -178,7 +190,10 @@ def run_loop(
 
         if result["status"] == "held":
             # Stop here. Nothing else runs until a human decides; see resume.py.
-            conn.execute("UPDATE runs SET status = 'held' WHERE runId = ?", (run_id,))
+            conn.execute(
+                "UPDATE runs SET status = 'held' WHERE runId = ? AND status = 'running'",
+                (run_id,),
+            )
             conn.commit()
             return "awaitingApproval"
 

@@ -136,6 +136,9 @@ async def execute(run_id: str, body: ExecuteActionRequest) -> dict:
             adapters=ADAPTERS,
             approvals=approvals,
         )
+        if result["status"] == "held":
+            conn.execute("UPDATE runs SET status = 'held' WHERE runId = ?", (run_id,))
+            conn.commit()
     finally:
         conn.close()
     return result

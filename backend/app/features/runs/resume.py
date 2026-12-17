@@ -23,7 +23,7 @@ class ResumeError(Exception):
 def _restore_taints(conn: sqlite3.Connection, run_id: str, gate: ActionGate) -> None:
     """A resumed run must remember what earlier tool output named."""
     rows = conn.execute(
-        "SELECT title, assetHost FROM findings WHERE runId = ?", (run_id,)
+        "SELECT * FROM findings WHERE runId = ?", (run_id,)
     ).fetchall()
     gate.observe_tool_output([dict(row) for row in rows])
     for row in conn.execute("SELECT filePath FROM rawOutputs WHERE runId = ?", (run_id,)):
@@ -66,6 +66,19 @@ def resume_run(conn: sqlite3.Connection, run_id: str, scope_id: str, gate: Actio
         raise ResumeError("This run is not waiting for approval.")
     conn.commit()
 
+    try:
+        _finish_held(conn, run_id, scope_id, action, gate, approvals, adapters, sink)
+    except Exception as exc:
+        _set_action(conn, action["actionId"], "failed", f"{type(exc).__name__}: {str(exc)[:300]}")
+        raise
+
+    return run_loop(conn, run_id, scope_id, gate, approvals, adapters, sink=sink)
+
+
+def _finish_held(conn: sqlite3.Connection, run_id: str, scope_id: str, action: sqlite3.Row,
+                 gate: ActionGate, approvals: ApprovalQueue,
+                 adapters: Dict[str, Callable], sink: Optional[EventSink]) -> None:
+    """Run the claimed action if the human approved it, otherwise close it."""
     _restore_taints(conn, run_id, gate)
     parameters = json.loads(action["parameters"] or "{}")
     current_hash = action_hash(action["tool"], action["target"], action["profile"], parameters)
@@ -90,5 +103,3 @@ def resume_run(conn: sqlite3.Connection, run_id: str, scope_id: str, gate: Actio
             if result["status"] == "done":
                 store_adapter_findings(conn, run_id, scope_id,
                                        result.get("findings") or [], sink)
-
-    return run_loop(conn, run_id, scope_id, gate, approvals, adapters, sink=sink)
