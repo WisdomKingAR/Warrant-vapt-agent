@@ -10,14 +10,10 @@ import sqlite3
 from typing import Any, Callable, Dict, List, Optional
 
 from app.features.audit.api import record_entry
-from app.features.dedupe.schemas import make_dedupe_key, merge_findings
-from app.features.evidence.service import check_finding
-from app.features.findings.service import count_findings, get_finding, store_finding
 from app.features.gateway.service import ActionGate
-from app.features.scope.api import check_target
 from app.features.approvals.service import ApprovalQueue
 from app.features.planner.api import PlannerInput, get_next_proposal
-from app.features.risk.schemas import compute_priority
+from app.features.runs.ingest import store_adapter_findings
 from app.features.runs.service import EventSink, execute_action
 from app.shared.clock import utc_now_string
 
@@ -109,10 +105,14 @@ def run_loop(
     sink: Optional[EventSink] = None,
 ) -> str:
     """Main orchestration loop. Returns the stopReason string."""
-    iterations = 0
+    # Counted from the database so a resumed run keeps its limits and history.
+    past = conn.execute(
+        "SELECT actionHash FROM actions WHERE runId = ?", (run_id,)
+    ).fetchall()
+    iterations = len(past)
     consecutive_errors = 0
     last_error = ""
-    seen_hashes: set = set()
+    seen_hashes: set = {row["actionHash"] for row in past}
     mode_row = conn.execute("SELECT mode FROM runs WHERE runId = ?", (run_id,)).fetchone()
     run_mode = mode_row["mode"] if mode_row else None
 
@@ -176,33 +176,16 @@ def run_loop(
             step=iterations + 1,
         )
 
+        if result["status"] == "held":
+            # Stop here. Nothing else runs until a human decides; see resume.py.
+            conn.execute("UPDATE runs SET status = 'held' WHERE runId = ?", (run_id,))
+            conn.commit()
+            return "awaitingApproval"
+
         if result["status"] == "done":
             consecutive_errors = 0
-            # Store findings from adapter result
-            adapter_findings = result.get("findings") or []
-            for raw_f in adapter_findings:
-                try:
-                    asset = raw_f.get("asset") or {}
-                    host = asset.get("host") or asset.get("url")
-                    decision = check_target(conn, scope_id, host or "")
-                    if decision["decision"] != "ALLOW":
-                        record_entry(conn, actor="findings", event="findingOutOfScope",
-                                     payload={"runId": run_id, "host": host,
-                                              "reason": decision["decisionReason"]})
-                        continue
-                    stored = store_finding(conn, raw_f)
-                    fid = stored["findingId"]
-                    check_result = check_finding(
-                        conn, fid,
-                        inventory=[{"host": host, "port": asset.get("port")}],
-                    )
-                    event = "findingRejected" if not check_result["passed"] else "findingCreated"
-                    if sink:
-                        sink.emit({"type": event, "findingId": fid,
-                                   "reason": check_result.get("rejectionReason")})
-                except Exception as exc:
-                    record_entry(conn, actor="findings", event="findingStoreError",
-                                 payload={"error": str(exc)})
+            store_adapter_findings(conn, run_id, scope_id,
+                                   result.get("findings") or [], sink)
         elif result["status"] in ("failed", "timedOut"):
             consecutive_errors += 1
             last_error = (f"{action.get('tool')} {action.get('profile')} {result['status']}: "

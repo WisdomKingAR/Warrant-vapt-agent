@@ -135,37 +135,59 @@ def execute_action(
         return {"actionId": action_id, "status": "held",
                 "reason": decision["reason"]}
 
-    # ALLOW. Per docs/05, no adapter for an unknown or unregistered tool, so
-    # the failure path is executed honestly instead of inventing a run.
+    conn.execute(
+        "INSERT INTO actions (actionId, runId, tool, target, profile, "
+        "parameters, actionHash, gateDecision, gateReason, status) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, 'ALLOW', ?, 'running')",
+        (action_id, runId, tool, target, profile, json.dumps(parameters),
+         action_hash, decision["reason"]),
+    )
+    _save_plan(conn, action_id, action)
+    conn.commit()
+    return run_adapter(
+        conn, action_id=action_id, runId=runId, tool=tool, target=target,
+        profile=profile, parameters=parameters, gate=gate, adapters=adapters,
+        sink=sink, step=step,
+    )
+
+
+def run_adapter(
+    conn: sqlite3.Connection,
+    *,
+    action_id: str,
+    runId: str,
+    tool: str,
+    target: str,
+    profile: str,
+    parameters: dict,
+    gate: ActionGate,
+    adapters: Dict[str, Callable],
+    sink: Optional[EventSink] = None,
+    step: int = 1,
+) -> dict:
+    """Run an action row the gate or the human has already cleared."""
+    # Per docs/05, no adapter for an unknown or unregistered tool, so the
+    # failure path is executed honestly instead of inventing a run.
     adapter = adapters.get(tool)
     if adapter is None:
         conn.execute(
-            "INSERT INTO actions (actionId, runId, tool, target, profile, "
-            "parameters, actionHash, gateDecision, gateReason, status, error) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, 'ALLOW', ?, 'failed', ?)",
-            (action_id, runId, tool, target, profile, json.dumps(parameters),
-             action_hash, decision["reason"], "no adapter registered for tool"),
+            "UPDATE actions SET status = 'failed', error = ? WHERE actionId = ?",
+            ("no adapter registered for tool", action_id),
         )
-        _save_plan(conn, action_id, action)
         conn.commit()
         return {"actionId": action_id, "status": "failed",
                 "error": "no adapter registered for tool"}
 
-    started_at = utc_now_string()
     conn.execute(
-        "INSERT INTO actions (actionId, runId, tool, target, profile, "
-        "parameters, actionHash, gateDecision, gateReason, status, startedAt) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, 'ALLOW', ?, 'running', ?)",
-        (action_id, runId, tool, target, profile, json.dumps(parameters),
-         action_hash, decision["reason"], started_at),
+        "UPDATE actions SET status = 'running', startedAt = ? WHERE actionId = ?",
+        (utc_now_string(), action_id),
     )
-    _save_plan(conn, action_id, action)
     conn.commit()
     record_entry(conn, actor="adapters", event="actionStarted",
                  payload={"actionId": action_id, "tool": tool,
                           "profile": profile, "target": target})
     run_row = conn.execute("SELECT mode FROM runs WHERE runId = ?", (runId,)).fetchone()
-    run_mode = run_row["mode"] if run_row else action.get("mode", "LIVE")
+    run_mode = run_row["mode"] if run_row else "LIVE"
     if sink:
         sink.emit({"type": "actionStarted", "step": step, "tool": tool,
                    "profile": profile, "mode": run_mode})

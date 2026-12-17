@@ -110,6 +110,12 @@ def plan_next_action(
 
     Docs/04 section 2.2 rule 1: one retry with the validation error, then fail.
     """
+    if mode == "REPLAY":
+        scripted = demo_proposal(planner_input)
+        if scripted is not None:
+            validate_proposal(scripted, planner_input)
+            return scripted
+
     user_prompt = build_user_prompt(planner_input)
     raw_dict, _ = call_llm(
         role="planner",

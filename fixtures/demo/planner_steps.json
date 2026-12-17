@@ -1,0 +1,11 @@
+[
+  {"decision": "runTool", "tool": "nmap", "target": "192.168.1.1", "profile": "nmapDiscovery",
+   "rationale": "Scripted demo. No inventory yet, so find the open ports first.",
+   "expectedEvidence": "Open TCP ports on the demo host."},
+  {"decision": "runTool", "tool": "zap", "target": "http://192.168.1.1:8080", "profile": "zapBaseline",
+   "rationale": "Scripted demo. A web port is open, so check it without attacking.",
+   "expectedEvidence": "Passive web alerts."},
+  {"decision": "runTool", "tool": "zap", "target": "http://192.168.1.1:8080", "profile": "zapActiveScan",
+   "rationale": "Scripted demo. An active scan sends test attacks, so it needs your approval.",
+   "expectedEvidence": "Alerts that only show up under active testing."}
+]

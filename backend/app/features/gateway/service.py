@@ -200,9 +200,9 @@ class ActionGate:
         if named_by_tool and not self._literally_registered(target):
             return {"decision": "DENY", "reason": "taintedTarget", "flagged": True}
         flagged = self._taints.is_tainted(target)
-        if named_by_tool and self._literally_registered(target):
-            return {"decision": "ALLOW", "reason": "passive in scope", "flagged": True,
-                    "note": "named in tool output but registered by the analyst"}
+        # A registered target may also appear in tool output. Flag it, but never
+        # let that skip the approval an active profile needs.
+        flagged = flagged or named_by_tool
 
         category = PROFILES[tool][profile]
         if category == "active":
