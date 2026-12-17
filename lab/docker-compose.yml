@@ -29,7 +29,7 @@ services:
     image: bkimminich/juice-shop:latest
     ports:
       # Host 3001 keeps the Next.js UI on 3000. Container still listens on 3000.
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
     restart: unless-stopped
 
 volumes:
