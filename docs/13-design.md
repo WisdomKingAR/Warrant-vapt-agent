@@ -230,6 +230,8 @@ Props are drafts for the React components in `shared/ui`. All states listed must
 
 ## 5. Screens
 
+DECISION, 17 Dec 2026. Navigation is four numbered steps (Target, Scan, Findings, Report) after a start screen. The approval card sits inside Scan, so there is no Approvals tab and no held count on a tab.
+
 Behavior is in docs/09-ui-spec.md. Visual notes:
 
 1. Scope. Chat on the left at about 60 percent, scope panel on the right. Out of scope targets show a red DENY label and the reason.
@@ -267,7 +269,7 @@ Do:
 1. Use only tokens from section 2.
 2. Keep the five screens plain and consistent.
 3. Show evidence as verbatim text in mono.
-4. Keep the Approvals controls on the Approvals screen only.
+4. Keep the approval controls inside the approvals feature only.
 
 Do not:
 
@@ -313,7 +315,7 @@ No shadows, gradients, animation, illustrations or chart libraries.
 Colour only for severity, status, gate and mode, always with a text label.
 Evidence is verbatim monospace text. AI inference is visibly separate and labelled.
 Mode badges (LIVE, IMPORT, REPLAY) are always visible.
-Approve and reject controls exist only on the Approvals screen.
+Approve and reject controls exist only in the approvals feature, shown inside the Scan step beside the held action.
 Radius 4px, borders 1px, spacing in 4px steps. Control borders use borderStrong.
 Colours come from CSS variables in tokens.css, never hex values in components.
 Visible focus on every control.

@@ -19,7 +19,7 @@ body {
 
 ::selection { background: var(--color-accent-bg); color: var(--color-text); }
 html { scrollbar-color: var(--color-border-strong) var(--color-surface); }
-main { width: min(100%, 1320px); margin: 0 auto; }
+main { width: min(100%, 960px); margin: 0 auto; }
 h1, h2, h3, h4 { line-height: 1.25; }
 h1 { font-size: clamp(1.75rem, 3vw, var(--font-size-2xl)); letter-spacing: -0.025em; }
 h2 { font-size: var(--font-size-xl); letter-spacing: -0.02em; }
@@ -60,12 +60,13 @@ tbody tr:hover { background: var(--color-surface); }
 .top-nav { display: flex; align-items: center; gap: var(--space-5); padding: 0 var(--space-5); min-height: 56px; border-bottom: 1px solid var(--color-border); background: var(--color-bg); font-size: var(--font-size-sm); flex-wrap: wrap; }
 .top-nav a { color: var(--color-text); padding: var(--space-2) 0; }
 .top-nav a[aria-current="page"] { color: var(--color-accent); font-weight: 700; text-decoration: underline; text-underline-offset: 5px; }
-.brand { color: var(--color-accent); font-size: var(--font-size-lg); font-weight: 750; letter-spacing: -0.02em; }
+.top-nav a.brand { color: var(--color-accent); font-size: var(--font-size-lg); font-weight: 750; letter-spacing: -0.02em; text-decoration: none; }
 
 @media (max-width: 720px) {
   main { padding: var(--space-4) !important; }
   .top-nav { gap: var(--space-3); padding: var(--space-2) var(--space-4); }
   .top-nav a { flex: 1 0 auto; }
+  .top-nav a.brand { flex: 1 0 100%; }
   .screen-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
   .toolbar { align-items: stretch; }
   .toolbar > * { flex: 1 1 160px; }
@@ -105,3 +106,13 @@ pre {
   font-weight: 500;
 }
 .button-link:hover { background: var(--color-accent-bg); }
+
+/* Start and Target screens. */
+.page-stack { display: flex; flex-direction: column; gap: var(--space-5); }
+.step-list { padding-left: var(--space-5); }
+.action-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.choice { display: flex; align-items: baseline; gap: var(--space-2); }
+.choice-group { border: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.panel { padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); }
+details > summary { cursor: pointer; font-weight: 600; padding: var(--space-1) 0; }
+details > .form-stack { margin-top: var(--space-3); }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useEffectEvent, useRef } from "react";
 
 interface DrawerProps {
   open: boolean;
@@ -11,6 +11,8 @@ interface DrawerProps {
 
 export function Drawer({ open, onClose, title, children }: DrawerProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
+  // Parents pass a new onClose on every render; that must not move the focus again.
+  const close = useEffectEvent(() => onClose());
 
   useEffect(() => {
     if (!open || !drawerRef.current) return;
@@ -20,7 +22,7 @@ export function Drawer({ open, onClose, title, children }: DrawerProps) {
     );
     focusable()?.[0]?.focus();
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { onClose(); return; }
+      if (e.key === "Escape") { close(); return; }
       if (e.key !== "Tab") return;
       const items = focusable();
       if (!items?.length) { e.preventDefault(); return; }
@@ -35,7 +37,7 @@ export function Drawer({ open, onClose, title, children }: DrawerProps) {
       document.removeEventListener("keydown", handler);
       if (previousFocus instanceof HTMLElement) previousFocus.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

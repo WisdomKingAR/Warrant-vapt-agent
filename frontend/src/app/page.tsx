@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import { StartScreen } from "@/features/scope-chat";
 
-// Root path redirects to Scope, the first step of a VAPT engagement.
 export default function Home() {
-  redirect("/scope");
+  return <StartScreen />;
 }

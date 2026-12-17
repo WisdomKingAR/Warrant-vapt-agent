@@ -85,7 +85,7 @@ No shadows, gradients, animation, illustrations or chart libraries.
 Colour only for severity, status, gate and mode, always with a text label.
 Evidence is verbatim monospace text. AI inference is visibly separate and labelled.
 Mode badges (LIVE, IMPORT, REPLAY) are always visible.
-Approve and reject controls exist only on the Approvals screen.
+Approve and reject controls exist only in the approvals feature, shown inside the Scan step beside the held action.
 Radius 4px, borders 1px, spacing in 4px steps. Control borders use borderStrong.
 Colours come from CSS variables in tokens.css, never hex values in components.
 Visible focus on every control.

@@ -31,5 +31,4 @@ export const postImport = (scopeId: string, format: string, file: File) => {
   return api<ImportResult>(`/api/import/${format}`, { method: "POST", body });
 };
 
-export const postResume = (runId: string) =>
-  api<{ runId: string; stopReason: string }>(`/api/runs/${runId}/resume`, { method: "POST" });
+export const getActiveRun = () => api<{ runId: string | null }>("/api/runs/active");

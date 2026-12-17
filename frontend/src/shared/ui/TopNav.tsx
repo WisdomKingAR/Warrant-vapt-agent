@@ -21,7 +21,9 @@ export function TopNav({ links = [], right }: TopNavProps) {
       className="top-nav"
       aria-label="Main navigation"
     >
-      <span className="brand">Warrant</span>
+      <Link href="/" className="brand" aria-current={pathname === "/" ? "page" : undefined}>
+        Warrant
+      </Link>
       {links.map((l) => (
         // Link keeps the app loaded. A plain anchor reloads the page and wipes
         // everything held in memory, including the registered scope.
