@@ -32,14 +32,14 @@ export function ReportAuditPage() {
   function content() {
     if (!restored) return <EmptyState message="Loading" />;
     if (!runId) return (
-      <div style={{ textAlign: "center" }}>
+      <div>
         <EmptyState message="No run yet" detail="Start a scan before you make a report." />
         <Link href="/run" className="button-link">Go to Scan</Link>
       </div>
     );
     return (
       <>
-        <p style={{ marginBottom: "var(--space-3)" }}>Make a report for run {runId}.</p>
+        <p>Make a report for run {runId}.</p>
         <Button variant="primary" loading={loading} onClick={generateReport}>Generate report</Button>
         {current && (
           <div role="status" style={{ marginTop: "var(--space-4)" }}>
@@ -60,17 +60,23 @@ export function ReportAuditPage() {
 
   return (
     <div>
-      <h1 className="screen-heading">Report</h1>
+      <div className="page-head">
+        <div>
+          <h1>Report</h1>
+          <p className="muted">What was found, and a record of who allowed what.</p>
+        </div>
+      </div>
       {error && <div role="alert"><Banner variant="error" message={error} /></div>}
-      {content()}
-      <details style={{ marginTop: "var(--space-6)" }} onToggle={e => setDetailsOpen(e.currentTarget.open)}>
-        <summary style={{ cursor: "pointer", fontWeight: 600, padding: "var(--space-2) 0" }}>Details</summary>
-        {detailsOpen && (
-          <>
-            <AuditLog runId={runId} />
-            <IntegrationStatus />
-          </>
-        )}
+      <div className="cols report-cols">
+        <aside className="doc" aria-labelledby="report-heading">
+          <h2 id="report-heading">Report</h2>
+          <div className="doc-body">{content()}</div>
+        </aside>
+        <AuditLog runId={runId} />
+      </div>
+      <details onToggle={e => setDetailsOpen(e.currentTarget.open)}>
+        <summary>Tool connections</summary>
+        {detailsOpen && <IntegrationStatus />}
       </details>
     </div>
   );

@@ -7,8 +7,23 @@ import { Banner } from "@/shared/ui/Banner";
 import { getAudit, verifyAudit } from "./api";
 import type { AuditEntry } from "./types";
 
-const HEADINGS = ["Seq", "Actor", "Event", "Hash"];
-const cell: React.CSSProperties = { padding: "var(--space-1) var(--space-2)" };
+// Plain words for the event names the backend records.
+const EVENTS: Record<string, string> = {
+  scopeRegistered: "Target saved",
+  runStarted: "Scan started",
+  gateDecision: "Safety check on a step",
+  actionStarted: "Step started",
+  actionFinished: "Step finished",
+  actionFailed: "Step failed",
+  approvalRequested: "Permission requested",
+  approvalDecided: "Permission decided, with a reason",
+  approvedActionStarted: "Allowed step started",
+  runStopped: "Scan ended",
+  findingOutOfScope: "Result outside your target, left out",
+  findingPatched: "Finding updated",
+  findingStoreError: "A finding could not be saved",
+  plannerError: "The planner failed",
+};
 
 export function AuditLog({ runId }: { runId: string | null }) {
   const [onlyRun, setOnlyRun] = useState(false);
@@ -36,46 +51,38 @@ export function AuditLog({ runId }: { runId: string | null }) {
   const current = result?.filter === filter ? result : null;
 
   return (
-    <section style={{ marginTop: "var(--space-4)" }}>
-      <h2 style={{ marginBottom: "var(--space-2)" }}>Audit log</h2>
-      <div className="toolbar" style={{ alignItems: "center", marginBottom: "var(--space-3)" }}>
-        <Button variant="secondary" size="sm" loading={verifying} onClick={runVerify}>Verify chain</Button>
-        {runId && (
-          <label style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)" }}>
-            <input type="checkbox" checked={onlyRun} onChange={e => setOnlyRun(e.target.checked)} />
-            Show only this run
-          </label>
-        )}
+    <section className="box" aria-labelledby="audit-heading">
+      <div className="pad form-stack">
+        <h2 id="audit-heading">What happened</h2>
+        <div className="action-row">
+          <Button variant="secondary" size="sm" loading={verifying} onClick={runVerify}>Verify chain</Button>
+          {runId && (
+            <label className="choice">
+              <input type="checkbox" checked={onlyRun} onChange={e => setOnlyRun(e.target.checked)} />
+              Show only this run
+            </label>
+          )}
+          {verify && (
+            <strong role="status" style={{ color: verify.valid ? "var(--color-ok)" : "var(--color-bad)" }}>
+              {verify.valid ? "Chain valid" : `First broken: seq ${verify.firstBrokenSeq}`}
+            </strong>
+          )}
+        </div>
+        {verifyError && <div role="alert"><Banner variant="error" message={verifyError} /></div>}
+        {current?.error && <div role="alert"><Banner variant="error" message={current.error} /></div>}
       </div>
-      {verifyError && <div role="alert"><Banner variant="error" message={verifyError} /></div>}
-      {verify && (
-        <p role="status" style={{ color: verify.valid ? "var(--color-ok)" : "var(--color-bad)", marginBottom: "var(--space-3)", fontWeight: 600 }}>
-          {verify.valid ? "Chain valid" : `First broken: seq ${verify.firstBrokenSeq}`}
-        </p>
-      )}
-      {current?.error && <div role="alert"><Banner variant="error" message={current.error} /></div>}
       {!current ? <EmptyState message="Loading audit log" />
         : current.entries.length === 0 ? <EmptyState message={current.error ? "Audit log unavailable" : "No audit entries"} />
         : (
-          <div className="table-wrap">
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-sm)" }}>
-              <thead>
-                <tr style={{ borderBottom: "1px solid var(--color-border)", textAlign: "left" }}>
-                  {HEADINGS.map(h => <th key={h} scope="col" style={cell}>{h}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {current.entries.map(e => (
-                  <tr key={e.seq} style={{ borderBottom: "1px solid var(--color-border)" }}>
-                    <td style={cell}>{e.seq}</td>
-                    <td style={cell}>{e.actor}</td>
-                    <td style={cell}>{e.event}</td>
-                    <td style={{ ...cell, fontFamily: "var(--font-mono)" }}>{e.entryHash?.slice(0, 8)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ol>
+            {current.entries.map(e => (
+              <li key={e.seq} className={e.event === "approvalDecided" ? "audit-row decision" : "audit-row"}>
+                <span className="muted">{e.seq}</span>
+                <span>{EVENTS[e.event] ?? e.event}<span className="muted small"> by {e.actor}</span></span>
+                <code className="muted">{e.entryHash?.slice(0, 8)}</code>
+              </li>
+            ))}
+          </ol>
         )}
     </section>
   );

@@ -17,16 +17,23 @@ interface Props {
 export function ApprovalCard({ approval, reason, onReason, busy, onDecide }: Props) {
   const disabled = busy || reason.trim().length === 0;
   return (
-    <div className="form-stack" style={{ border: "1px solid var(--color-warn)", borderRadius: "var(--radius)", padding: "var(--space-4)", maxWidth: 560 }}>
-      <h2>Do you allow this step?</h2>
-      <p><strong>{PROFILES[approval.profile] ?? `Run ${approval.tool}`}</strong> on <code>{approval.target}</code></p>
-      <label className="field-label" htmlFor="decision-reason">Your reason (needed for both choices)</label>
-      <textarea id="decision-reason" className="text-area" rows={2} maxLength={500} value={reason} onChange={e => onReason(e.target.value)} />
-      <div style={{ display: "flex", gap: "var(--space-3)" }}>
-        <Button variant="primary" disabled={disabled} onClick={() => onDecide("approve")}>Approve</Button>
-        <Button variant="danger" disabled={disabled} onClick={() => onDecide("reject")}>Reject</Button>
+    <div className="doc">
+      <h2>Permission requested</h2>
+      <div className="doc-body">
+        <dl className="facts">
+          <dt>Step</dt><dd>{PROFILES[approval.profile] ?? `Run ${approval.tool}`}</dd>
+          <dt>Address</dt><dd><code>{approval.target}</code></dd>
+          {approval.profile === "zapActiveScan" && <><dt>What it sends</dt><dd>Test attacks against the website</dd></>}
+        </dl>
+        <label className="field-label" htmlFor="decision-reason">Your reason (needed for both choices)</label>
+        <textarea id="decision-reason" className="text-area" rows={2} maxLength={500} value={reason} onChange={e => onReason(e.target.value)} />
+        <p className="muted small">Saved in the audit log with your choice.</p>
+        <div className="action-row">
+          <Button variant="primary" disabled={disabled} onClick={() => onDecide("approve")}>Approve this scan</Button>
+          <Button variant="danger" disabled={disabled} onClick={() => onDecide("reject")}>Reject</Button>
+        </div>
+        {busy && <p role="status">Saving your decision</p>}
       </div>
-      {busy && <p role="status">Saving your decision</p>}
     </div>
   );
 }

@@ -1,15 +1,13 @@
 "use client";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useRun } from "@/app/providers";
-import { errorMessage } from "@/shared/api/client";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Banner } from "@/shared/ui/Banner";
-import { getFinding } from "./api";
-import { EvidenceDrawer } from "./EvidenceDrawer";
-import { FindingsTable } from "./FindingsTable";
+import { EvidencePanel } from "./EvidencePanel";
+import { FindingsList } from "./FindingsList";
+import { SeverityBar } from "./SeverityBar";
 import { useFindings } from "./useFindings";
-import type { Finding } from "./types";
 
 const SEVERITIES = ["info", "low", "medium", "high", "critical"];
 const STATUSES = ["suspected", "confirmed", "rejected"];
@@ -17,29 +15,31 @@ const STATUSES = ["suspected", "confirmed", "rejected"];
 export function FindingsPage() {
   const { runId, restored } = useRun();
   const [showAll, setShowAll] = useState(false);
-  const [selected, setSelected] = useState<Finding | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const panel = useRef<HTMLElement>(null);
   const [severity, setSeverity] = useState("");
   const [statusF, setStatusF] = useState("");
-  const [openError, setOpenError] = useState<string | null>(null);
   const noRun = restored && !showAll && !runId;
   const { findings, loading, error, disconnected } = useFindings(
     restored && !noRun, showAll ? null : runId, severity,
   );
 
-  async function openDrawer(f: Finding) {
-    try {
-      setSelected(await getFinding(f.findingId));
-      setDrawerOpen(true); setOpenError(null);
-    } catch (e) { setOpenError(`Could not open finding evidence. ${errorMessage(e)}`); }
-  }
-
   const visible = statusF ? findings.filter(f => f.status === statusF) : findings;
   const filtered = Boolean(severity || statusF);
+  // The first finding opens by itself and stays open when newer ones arrive.
+  const selectedId = visible.some(f => f.findingId === picked) ? picked : visible[0]?.findingId ?? null;
+  if (selectedId && selectedId !== picked) setPicked(selectedId);
+  const unverified = visible.length > 0 && visible.every(f => f.status === "suspected");
+  const noun = visible.length === 1 ? "finding" : "findings";
+
+  function select(id: string) {
+    setPicked(id);
+    panel.current?.scrollIntoView({ block: "nearest" });
+  }
 
   function content() {
     if (noRun) return (
-      <div style={{ textAlign: "center" }}>
+      <div className="narrow">
         <EmptyState message="No run yet" detail="Start a scan to see its findings here." />
         <Link href="/run" className="button-link">Go to Scan</Link>
       </div>
@@ -47,7 +47,7 @@ export function FindingsPage() {
     if (loading) return <EmptyState message="Loading findings" />;
     if (error && findings.length === 0) return <EmptyState message="Findings unavailable" />;
     if (visible.length === 0) return (
-      <div style={{ textAlign: "center" }}>
+      <div className="narrow">
         <EmptyState
           message={filtered ? "No findings match these filters" : "No findings yet"}
           detail={filtered ? "Try another severity or status." : "Run a scan, or wait for the current scan to report."}
@@ -55,17 +55,27 @@ export function FindingsPage() {
         <Link href="/run" className="button-link">Go to Scan</Link>
       </div>
     );
-    return <FindingsTable findings={visible} onOpen={openDrawer} />;
+    return (
+      <>
+        <SeverityBar findings={visible} />
+        <div className="cols">
+          <FindingsList findings={visible} selectedId={selectedId} onSelect={select} />
+          <aside ref={panel} aria-label="Evidence">{selectedId && <EvidencePanel key={selectedId} findingId={selectedId} />}</aside>
+        </div>
+      </>
+    );
   }
 
   return (
     <div>
-      <h1 className="screen-heading">Findings</h1>
-      <p style={{ marginBottom: "var(--space-3)" }}>
-        Suspected means a tool reported it and nobody has verified it. Confirmed means an analyst marked it as true.
-      </p>
+      <div className="page-head">
+        <div>
+          <h1>{visible.length ? `${visible.length} ${noun}${unverified ? " to check" : ""}` : "Findings"}</h1>
+          <p className="muted">Suspected means a tool reported it and nobody has verified it. Confirmed means an analyst marked it as true.</p>
+        </div>
+        <Link href="/report" className="button-link primary">Continue to report</Link>
+      </div>
       {error && <div role="alert"><Banner variant={disconnected ? "disconnected" : "error"} message={error} /></div>}
-      {openError && <div role="alert"><Banner variant="error" message={openError} /></div>}
 
       <div className="toolbar" style={{ marginBottom: "var(--space-4)" }}>
         <label>Severity
@@ -86,10 +96,8 @@ export function FindingsPage() {
         </label>
       </div>
 
-      {!showAll && runId && <p style={{ marginBottom: "var(--space-3)", color: "var(--color-text-muted)" }}>Showing run {runId}.</p>}
+      {!showAll && runId && <p className="muted small">Showing run {runId}.</p>}
       {content()}
-      <p style={{ marginTop: "var(--space-5)" }}><Link href="/report" className="button-link">Continue to report</Link></p>
-      <EvidenceDrawer key={selected?.findingId} finding={selected} open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   );
 }

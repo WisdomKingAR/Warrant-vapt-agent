@@ -30,7 +30,8 @@ export function useScopeChat() {
       setCheckResult(null);
       setRunId(null); // an earlier run belongs to the replaced target
       setScopeId(s.scopeId);
-    } catch (e) { setError(errorMessage(e)); }
+      return true;
+    } catch (e) { setError(errorMessage(e)); return false; }
     finally { setLoading(false); }
   }, [setScopeId, setRunId]);
 

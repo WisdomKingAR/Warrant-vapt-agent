@@ -14,6 +14,9 @@ export const postScope = (data: ScopePayload) =>
 
 export const getScope = (id: string) => api<Scope>(`/api/scope/${id}`);
 
+export const getRunMode = (runId: string) =>
+  api<{ runId: string; mode: string }>(`/api/runs/${runId}`);
+
 export const checkTarget = (scopeId: string, target: string) =>
   api<CheckResult>("/api/scope/check", {
     method: "POST",

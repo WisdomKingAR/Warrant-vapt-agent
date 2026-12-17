@@ -1,40 +1,49 @@
 "use client";
 import React from "react";
 import Link from "next/link";
-import { Button } from "@/shared/ui/Button";
+import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
+import { Button } from "@/shared/ui/Button";
 import { useStartDemo } from "./useStartDemo";
 
-const STEPS = [
-  { name: "Target", text: "Say what Warrant may scan." },
-  { name: "Scan", text: "Watch it work. Approve or refuse each attacking scan." },
-  { name: "Findings", text: "See what it found, with the proof." },
-  { name: "Report", text: "Read the summary and the record of what happened." },
+const PLAN = [
+  { title: "Find open ports", tool: "Nmap", asks: false },
+  { title: "Check the website without attacking", tool: "ZAP passive", asks: false },
+  { title: "Send test attacks", tool: "ZAP active", asks: true },
 ];
 
 export function StartScreen() {
   const { start, loading, error, ready } = useStartDemo();
 
   return (
-    <div className="page-stack">
-      <h1>Security scans that ask first</h1>
-      <p>
-        Warrant plans security scans, runs the safe ones itself, and asks you before any attacking scan.
-        It only touches targets you listed.
-      </p>
-      <ol className="step-list">
-        {STEPS.map(step => (
-          <li key={step.name}><strong>{step.name}.</strong> {step.text}</li>
-        ))}
-      </ol>
-      {error && <div role="alert"><Banner variant="error" message={error} /></div>}
-      <div className="action-row">
-        <Button variant="primary" loading={loading} disabled={!ready} onClick={start}>Try the demo</Button>
-        <Link href="/scope" className="button-link">Scan my own lab target</Link>
+    <div className="hero">
+      <div className="page-stack">
+        <div>
+          <h1>Security scans that ask before they attack</h1>
+          <p className="muted">
+            Name your target. Warrant runs the safe checks itself and waits for your permission before the rest.
+          </p>
+        </div>
+        {error && <div role="alert"><Banner variant="error" message={error} /></div>}
+        <div className="action-row">
+          <Button variant="primary" loading={loading} disabled={!ready} onClick={start}>Try the demo</Button>
+          <Link href="/scope" className="button-link">Scan my own lab target</Link>
+        </div>
+        <p className="muted small" role="status">
+          {loading ? "Starting the demo." : "The demo replays recorded results with a plan scripted by the project team. Nothing on your network is scanned."}
+        </p>
       </div>
-      <p className="page-note" role="status">
-        {loading ? "Starting the demo." : "The demo uses recorded results and a plan scripted by the project team. Nothing on your network is scanned."}
-      </p>
+      <section className="doc" aria-labelledby="demo-plan">
+        <h2 id="demo-plan">What happens in the demo</h2>
+        <ol>
+          {PLAN.map(step => (
+            <li key={step.title} className={step.asks ? "plan-row asks" : "plan-row"}>
+              <div><strong>{step.title}</strong><p className="muted small">{step.tool}</p></div>
+              <Badge kind="gate" value={step.asks ? "asks you" : "runs"} />
+            </li>
+          ))}
+        </ol>
+      </section>
     </div>
   );
 }

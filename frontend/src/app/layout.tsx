@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import "@/shared/styles/tokens.css";
 import "@/shared/styles/base.css";
+import "@/shared/styles/shell.css";
+import "@/shared/styles/screens.css";
 import { RunProvider } from "./providers";
-import { TopNav } from "@/shared/ui/TopNav";
+import { SideRail } from "@/shared/ui/SideRail";
+import { WarrantCard } from "@/features/scope-chat";
 import { ApprovalProvider } from "@/features/approvals";
 
 export const metadata: Metadata = {
@@ -10,11 +13,11 @@ export const metadata: Metadata = {
   description: "AI security scanner that you control. No scan without authority.",
 };
 
-const NAV_LINKS = [
-  { label: "1 Target", href: "/scope" },
-  { label: "2 Scan", href: "/run" },
-  { label: "3 Findings", href: "/findings" },
-  { label: "4 Report", href: "/report" },
+const STEPS = [
+  { label: "Target", href: "/scope" },
+  { label: "Scan", href: "/run" },
+  { label: "Findings", href: "/findings" },
+  { label: "Report", href: "/report" },
 ];
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -23,8 +26,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body suppressHydrationWarning>
         <RunProvider>
           <ApprovalProvider>
-            <TopNav links={NAV_LINKS} />
-            <main style={{ padding: "var(--space-5)" }}>{children}</main>
+            <div className="app">
+              <SideRail steps={STEPS} footer={<WarrantCard />} />
+              <main>{children}</main>
+            </div>
           </ApprovalProvider>
         </RunProvider>
       </body>

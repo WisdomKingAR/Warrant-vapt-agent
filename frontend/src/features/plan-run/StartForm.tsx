@@ -58,7 +58,7 @@ export function StartForm({ scopeId, onStarted, onImported }: Props) {
   const mismatch = mode === "REPLAY" && !!scope && !scope.targets.some(t => t.startsWith("192.168.1.1"));
 
   return (
-    <div className="form-stack" style={{ maxWidth: 560 }}>
+    <div className="form-stack narrow">
       {error && <div role="alert"><Banner variant="error" message={error} /></div>}
       {scope && (
         <p>Target: <strong>{scope.targets.join(", ")}</strong>

@@ -34,7 +34,7 @@ function resolveStyle(kind: BadgeKind, value: string): BadgeStyle {
   }
 
   if (kind === "gate") {
-    if (v === "allow") return { color: "var(--color-ok)",   borderColor: "var(--color-ok)",   background: "var(--color-ok-bg)" };
+    if (v === "allow" || v === "runs") return { color: "var(--color-ok)",   borderColor: "var(--color-ok)",   background: "var(--color-ok-bg)" };
     if (v === "deny")  return { color: "var(--color-bad)",  borderColor: "var(--color-bad)",  background: "var(--color-bad-bg)" };
     // hold
     return { color: "var(--color-warn)", borderColor: "var(--color-warn)", background: "var(--color-warn-bg)" };
@@ -52,7 +52,7 @@ export function Badge({ kind, value }: BadgeProps) {
 
   const style: React.CSSProperties = {
     display: "inline-block",
-    padding: "1px var(--space-2)",
+    padding: "var(--space-1) var(--space-2)",
     fontSize: "var(--font-size-sm)",
     fontWeight: 600,
     fontFamily: "var(--font-sans)",
@@ -63,7 +63,7 @@ export function Badge({ kind, value }: BadgeProps) {
     borderColor,
     background,
     textTransform: "uppercase",
-    lineHeight: 1.6,
+    lineHeight: 1.3,
     userSelect: "none",
     whiteSpace: "nowrap",
   };

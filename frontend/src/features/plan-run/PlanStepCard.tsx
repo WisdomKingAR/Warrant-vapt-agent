@@ -3,24 +3,25 @@ import React from "react";
 import type { Action } from "./types";
 import { blockText, profileText, stepStatusText } from "./words";
 
-const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)" } as const;
-const bad = { color: "var(--color-bad)", fontSize: "var(--font-size-sm)" } as const;
-const card = {
-  border: "1px solid var(--color-border)", borderRadius: "var(--radius)", padding: "var(--space-4)",
-  marginBottom: "var(--space-3)", background: "var(--color-surface)",
-} as const;
-
-export function PlanStepCard({ action, step }: { action: Action; step: number }) {
+export function PlanStepCard({ action, step, stopped }: { action: Action; step: number; stopped: boolean }) {
   const failed = action.status === "failed" || action.status === "timedOut";
+  // A step that was still waiting when the scan was stopped never ran.
+  const unrun = stopped && action.status === "held";
+  const state = action.status === "done" ? "done" : action.status === "held" && !stopped ? "held" : "";
   return (
-    <li style={card}>
-      <p style={muted}>Step {step}</p>
-      <p><strong>{profileText(action.profile, action.tool)}</strong> on <code>{action.target}</code></p>
-      {action.rationale && <p><strong>Why:</strong> {action.rationale}</p>}
-      {action.expectedEvidence && <p style={muted}>Looking for: {action.expectedEvidence}</p>}
-      <p style={muted}>{stepStatusText(action.status)}</p>
-      {action.gateDecision === "DENY" && action.gateReason && <p style={bad}>Blocked because {blockText(action.gateReason)}.</p>}
-      {failed && action.error && <p style={bad}>{action.error}</p>}
+    <li className={state}>
+      <span className="log-num">{step}</span>
+      <div>
+        <div className="log-head">
+          <h2>{profileText(action.profile, action.tool)}</h2>
+          <span className="muted small">{unrun ? "Not run. The scan was stopped." : stepStatusText(action.status)}</span>
+        </div>
+        <p className="small"><code>{action.target}</code></p>
+        {action.rationale && <p>{action.rationale}</p>}
+        {action.expectedEvidence && <p className="muted small">Looking for: {action.expectedEvidence}</p>}
+        {action.gateDecision === "DENY" && action.gateReason && <p className="step-bad">Blocked because {blockText(action.gateReason)}.</p>}
+        {failed && action.error && <p className="step-bad">{action.error}</p>}
+      </div>
     </li>
   );
 }

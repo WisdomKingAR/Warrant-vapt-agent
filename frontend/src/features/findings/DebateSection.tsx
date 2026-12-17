@@ -27,7 +27,7 @@ export function DebateSection({ findingId }: { findingId: string }) {
 
   return (
     <section>
-      <h4 style={{ marginBottom: "var(--space-2)" }}>Finding debate</h4>
+      <h3>Second AI review</h3>
       <p style={{ marginBottom: "var(--space-2)", fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>
         A model argues for and against this finding once. It does not change the finding status.
       </p>

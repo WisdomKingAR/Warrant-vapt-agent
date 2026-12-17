@@ -2,7 +2,6 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useScope } from "@/app/providers";
-import { Badge } from "@/shared/ui/Badge";
 import { Banner } from "@/shared/ui/Banner";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import type { ImportResult } from "./api";
@@ -18,6 +17,9 @@ export function PlanRunPage() {
   const summary = imported && imported.runId === runId ? imported : null;
   const target = scopeId.trim();
 
+  // RunView brings its own heading, so the plain one is only for the other states.
+  const showingRun = restored && !summary && Boolean(runId) && Boolean(run);
+
   function body() {
     if (!restored) return <EmptyState message="Loading" />;
     if (summary) return <ImportSummary result={summary} onReset={() => { setImported(null); setRunId(null); }} />;
@@ -28,7 +30,7 @@ export function PlanRunPage() {
     }
     if (!target) {
       return (
-        <div style={{ textAlign: "center" }}>
+        <div className="narrow">
           <EmptyState message="Choose a target first" detail="A scan only runs against a target you have approved." />
           <Link href="/scope" className="button-link">Choose a target</Link>
         </div>
@@ -39,11 +41,8 @@ export function PlanRunPage() {
   }
 
   return (
-    <div className="screen-column">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "var(--space-4)" }}>
-        <h1>Scan</h1>
-        {run && <Badge kind="mode" value={run.mode} />}
-      </div>
+    <div>
+      {!showingRun && <div className="page-head"><h1>Scan</h1></div>}
       {error && <div role="alert"><Banner variant="disconnected" message={error} /></div>}
       {body()}
     </div>

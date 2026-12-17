@@ -55,7 +55,7 @@ export function InlineApproval({ runId, onDone }: { runId: string; onDone: () =>
   const canContinue = phase === "stuck" || (phase === "idle" && waiting !== null && !next);
 
   return (
-    <section aria-label="Your decision" style={{ marginTop: "var(--space-4)" }}>
+    <section aria-label="Your decision">
       {error && <div role="alert"><Banner variant="error" message={error} /></div>}
       {phase === "resuming" ? <p role="status">Decision saved. The run is continuing. This can take a few minutes.</p>
         : canContinue ? (
