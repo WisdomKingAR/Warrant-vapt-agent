@@ -41,6 +41,7 @@ from app.features.integrations.router import router as integrations_router
 from app.features.reports.router import router as reports_router
 from app.features.planner.router import router as planner_router
 from app.features.runs.events import manager as run_event_manager
+from app.features.runs.router import close_interrupted_runs
 from app.features.runs.router import router as runs_router
 from app.features.scope.router import router as scope_router
 from app.shared.db import get_conn, create_tables
@@ -82,6 +83,7 @@ def _get_limit(path: str) -> int:
 async def lifespan(app: FastAPI):
     conn = get_conn()
     create_tables(conn)
+    close_interrupted_runs(conn)
     queue = ApprovalQueue(conn)
     token = queue.issue_token()
     set_human_token(token)

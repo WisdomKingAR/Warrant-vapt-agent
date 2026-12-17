@@ -144,6 +144,29 @@ async def execute(run_id: str, body: ExecuteActionRequest) -> dict:
     return result
 
 
+def close_interrupted_runs(conn: sqlite3.Connection) -> None:
+    """A run still "running" at startup lost its worker. Paused runs can resume."""
+    conn.execute(
+        "UPDATE runs SET status = 'stopped', stopReason = 'backendRestarted', endedAt = ? "
+        "WHERE status = 'running'", (utc_now_string(),),
+    )
+    conn.commit()
+
+
+@router.get("/active", status_code=status.HTTP_200_OK)
+async def active() -> dict:
+    """The newest run that is working or waiting, so it can always be reached."""
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT runId FROM runs WHERE status IN ('running', 'held') "
+            "ORDER BY runId DESC LIMIT 1"
+        ).fetchone()
+    finally:
+        conn.close()
+    return {"runId": row["runId"] if row else None}
+
+
 @router.get("/{run_id}", status_code=status.HTTP_200_OK)
 async def get_run(run_id: str) -> dict:
     """Return run row with its actions list."""

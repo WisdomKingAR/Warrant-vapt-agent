@@ -69,10 +69,9 @@ This starts both servers and opens `http://localhost:3000`. The human approval t
 
 The demo needs no scanners, model or API key. Its plan is written by the project team and its scan results are recorded fixtures.
 
-1. On Scope, press **Fill in the demo target**, then **Register scope**.
-2. On Run, keep REPLAY, type a request and press **Start run**.
-3. The run pauses at the active scan. Open Approvals, paste the token, give a reason and approve.
-4. Read the results on Findings. On Report, type the run ID shown on the Run page to generate the report.
+1. Open `http://localhost:3000` and press **Try the demo**.
+2. The scan pauses at the active step. Paste the token from the start window, give a reason and approve.
+3. Press **See findings**, then **Continue to report** and **Generate report**.
 
 ---
 
@@ -107,7 +106,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Last measured on 17 Dec 2026: 257 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. LIVE scanner and model calls were not exercised in that pass.
+Last measured on 17 Dec 2026: 260 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. LIVE scanner and model calls were not exercised in that pass.
 
 ---
 
