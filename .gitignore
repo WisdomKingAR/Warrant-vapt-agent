@@ -21,3 +21,4 @@ backend/app.env
 backend/.env
 fixes/
 fixtures/llm_cache/
+*.db
