@@ -9,12 +9,12 @@ import { Banner } from "@/shared/ui/Banner";
 import { Badge } from "@/shared/ui/Badge";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { PlanStepCard } from "./PlanStepCard";
-import { postRun, getRun, postStop, postImport, startRunLoop, getScopeSummary, getReadiness } from "./api";
+import { postRun, getRun, postStop, postImport, postResume, startRunLoop, getScopeSummary, getReadiness } from "./api";
 import type { ImportResult } from "./api";
 import type { Run, ScopeSummary, Readiness } from "./types";
 
 const MODES = [
-  { value: "REPLAY", label: "REPLAY · recorded demo (works only for scope 192.168.1.1)" },
+  { value: "REPLAY", label: "REPLAY · scripted demo by the project team (target 192.168.1.1)" },
   { value: "LIVE", label: "LIVE · your own targets, real tools, real model" },
   { value: "IMPORT", label: "IMPORT · saved scanner export" },
 ];
@@ -55,9 +55,9 @@ export function PlanRunPage() {
     getRun(savedRunId).then(setRun).catch(() => setRunId(null));
   }, [restored, savedRunId, run, setRunId]);
 
-  // Refresh while the run is working. The timer is cleaned up when the page closes.
+  // Refresh while the run is working or waiting for approval. The timer is cleaned up when the page closes.
   useEffect(() => {
-    if (!run || run.status !== "running") return;
+    if (!run || (run.status !== "running" && run.status !== "held")) return;
     const id = setInterval(() => {
       getRun(run.runId).then(setRun).catch(e => setError(`Could not refresh run status. ${errorMessage(e)}`));
     }, 2500);
@@ -74,7 +74,8 @@ export function PlanRunPage() {
         setImportResult(await postImport(scopeIdFromCtx.trim(), importFormat, importFile));
         setRun(null);
       } else {
-        const r = await postRun(scopeIdFromCtx.trim(), request.trim(), mode);
+        const created = await postRun(scopeIdFromCtx.trim(), request.trim(), mode);
+        const r = await getRun(created.runId);
         setRun(r); setRunId(r.runId); setImportResult(null);
         if (r.status === "running") {
           // The loop request stays open until the run ends. The timer above shows progress.
@@ -85,6 +86,16 @@ export function PlanRunPage() {
       }
     } catch (e) { setError(errorMessage(e)); }
     finally { setLoading(false); }
+  }
+
+  // For a decision already made whose resume call did not get through.
+  async function continueRun() {
+    if (!run) return;
+    setError(null);
+    try {
+      await postResume(run.runId);
+      setRun(await getRun(run.runId));
+    } catch (e) { setError(errorMessage(e)); }
   }
 
   async function stop() {
@@ -146,7 +157,7 @@ export function PlanRunPage() {
             <textarea value={request} onChange={e => setRequest(e.target.value)} rows={3}
               id="analyst-request" className="text-area" placeholder="Review the authorized web service for exposed security issues." />
           </>}
-          {replayMismatch && <Banner variant="held" message="REPLAY plays a recording made for 192.168.1.1. Your scope will not match it. Choose LIVE to test your own target." />}
+          {replayMismatch && <Banner variant="held" message="REPLAY is a scripted demo for target 192.168.1.1. Your scope will not match it. Choose LIVE to test your own target." />}
           {mode === "LIVE" && readiness && (readiness.liveBlockers.length > 0
             ? <Banner variant="error" message={`LIVE is not ready. ${readiness.liveBlockers.join(" ")}`} />
             : <Banner variant="info" message={`LIVE is ready. ZAP ${readiness.tools.zap.version ?? ""} is reachable and a model provider is configured.`} />)}
@@ -158,9 +169,14 @@ export function PlanRunPage() {
           <div style={{ display: "flex", gap: "var(--space-3)", marginBottom: "var(--space-4)", alignItems: "center" }}>
             <code style={{ fontFamily: "var(--font-mono)", fontSize: "var(--font-size-sm)" }}>{run.runId}</code>
             <Badge kind="status" value={run.status} />
-            {run.status === "running" && <Button variant="danger" size="sm" onClick={stop}>Stop</Button>}
-            {run.stopReason && <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)" }}>Stopped: {run.stopReason}</span>}
+            {(run.status === "running" || run.status === "held") && <Button variant="danger" size="sm" onClick={stop}>Stop</Button>}
+            {run.status !== "held" && run.stopReason && <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)" }}>Stopped: {run.stopReason}</span>}
           </div>
+          {run.status === "held" && <Banner variant="held" message="This run is paused. An action is waiting for human approval."
+            action={<span style={{ display: "flex", gap: "var(--space-3)" }}>
+              <Link href="/approvals" className="button-link">Go to approvals →</Link>
+              <Button variant="secondary" size="sm" onClick={continueRun}>Continue run</Button>
+            </span>} />}
           {run.stopDetail && <Banner variant="error" message={`Why it stopped: ${run.stopDetail}`} />}
           {run.actions.length === 0 ? (
             <EmptyState message={run.status === "running" ? "Waiting for the first action" : "No actions recorded"}
@@ -168,7 +184,7 @@ export function PlanRunPage() {
           ) : (
             run.actions.map((a, i) => <PlanStepCard key={a.actionId} action={a} step={i + 1} />)
           )}
-          {run.status !== "running" && (
+          {run.status !== "running" && run.status !== "held" && (
             <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "center", marginTop: "var(--space-4)" }}>
               <Link href="/findings" className="button-link">See findings →</Link>
               <Button variant="secondary" onClick={() => { setRun(null); setRunId(null); setError(null); }}>Start another run</Button>

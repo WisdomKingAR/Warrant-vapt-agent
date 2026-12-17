@@ -28,7 +28,11 @@ export function FindingsPage() {
     finally { setLoading(false); }
   }, [severity]);
 
-  useEffect(() => { void load(); const t = setInterval(() => void load(), 5000); return () => clearInterval(t); }, [load]);
+  useEffect(() => {
+    const first = setTimeout(() => void load(), 0);
+    const t = setInterval(() => void load(), 5000);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, [load]);
 
   async function openDrawer(f: Finding) {
     try {
@@ -85,7 +89,7 @@ export function FindingsPage() {
         </table>
         </div>
       )}
-      <EvidenceDrawer finding={selected} open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      <EvidenceDrawer key={selected?.findingId} finding={selected} open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   );
 }

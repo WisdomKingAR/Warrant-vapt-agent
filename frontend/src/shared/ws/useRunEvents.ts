@@ -69,12 +69,7 @@ export function useRunEvents(runId: string | null): {
   }, []);
 
   useEffect(() => {
-    if (!runId) {
-      setEvents([]);
-      setConnected(false);
-      setError(null);
-      return;
-    }
+    if (!runId) return;
 
     let destroyed = false;
 

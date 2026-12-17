@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Drawer } from "@/shared/ui/Drawer";
 import { CodeBlock } from "@/shared/ui/CodeBlock";
 import { Button } from "@/shared/ui/Button";
@@ -12,7 +12,6 @@ export function EvidenceDrawer({ finding, open, onClose }: { finding: Finding | 
   const [debate, setDebate] = useState<DebateResult | null>(null);
   const [debateLoading, setDebateLoading] = useState(false);
   const [debateError, setDebateError] = useState<string | null>(null);
-  useEffect(() => { setDebate(null); setDebateError(null); }, [finding?.findingId]);
   if (!finding) return null;
   const findingId = finding.findingId;
   async function startDebate() {

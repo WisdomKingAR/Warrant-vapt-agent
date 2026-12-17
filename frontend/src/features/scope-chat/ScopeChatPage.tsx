@@ -48,6 +48,9 @@ export function ScopeChatPage() {
           <Button variant="secondary" onClick={() => { setTargets(JUICE_SHOP); setAllowedTools(["nmap", "zap"]); }}>
             Fill in the Juice Shop example
           </Button>
+          <Button variant="secondary" onClick={() => { setTargets("192.168.1.1"); setAllowedTools(["nmap", "zap"]); }}>
+            Fill in the demo target
+          </Button>
           <p className="page-note">Nikto must be installed on this computer before you tick it. Nmap and ZAP are enough for a first test.</p>
           <Button variant="primary" loading={loading} disabled={!targets.trim() || allowedTools.length === 0}
             onClick={() => submit(targets.split("\n").map(x => x.trim()).filter(Boolean), exclusions.split("\n").map(x => x.trim()).filter(Boolean), allowedTools)}>
