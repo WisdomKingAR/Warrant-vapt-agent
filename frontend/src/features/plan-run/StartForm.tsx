@@ -18,7 +18,7 @@ const MODES = [
 interface Props { scopeId: string; onStarted: (runId: string) => void; onImported: (r: ImportResult) => void; }
 
 export function StartForm({ scopeId, onStarted, onImported }: Props) {
-  const [mode, setMode] = useState("REPLAY");
+  const [picked, setPicked] = useState("");
   const [request, setRequest] = useState("");
   const [format, setFormat] = useState("nessus");
   const [file, setFile] = useState<File | null>(null);
@@ -26,6 +26,9 @@ export function StartForm({ scopeId, onStarted, onImported }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [scope, setScope] = useState<ScopeSummary | null>(null);
   const [readiness, setReadiness] = useState<Readiness | null>(null);
+  // REPLAY only has recordings for the demo target, so your own target starts on LIVE.
+  const demoTarget = Boolean(scope?.targets.some(t => t.startsWith("192.168.1.1")));
+  const mode = picked || (demoTarget ? "REPLAY" : "LIVE");
   const importing = mode === "IMPORT";
 
   useEffect(() => {
@@ -55,7 +58,7 @@ export function StartForm({ scopeId, onStarted, onImported }: Props) {
     finally { setBusy(false); }
   }
 
-  const mismatch = mode === "REPLAY" && !!scope && !scope.targets.some(t => t.startsWith("192.168.1.1"));
+  const mismatch = mode === "REPLAY" && !demoTarget;
 
   return (
     <div className="form-stack narrow">
@@ -65,7 +68,7 @@ export function StartForm({ scopeId, onStarted, onImported }: Props) {
           {scope.exclusions.length > 0 && `. Left out: ${scope.exclusions.join(", ")}`}. Tools: {scope.allowedTools.join(", ")}.</p>
       )}
       <label className="field-label" htmlFor="run-mode">Kind of scan</label>
-      <select id="run-mode" className="select-control" value={mode} onChange={e => { setMode(e.target.value); setFile(null); }}>
+      <select id="run-mode" className="select-control" value={mode} onChange={e => { setPicked(e.target.value); setFile(null); }}>
         {MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
       </select>
       {importing ? <ImportFields format={format} onFormat={setFormat} onFile={setFile} /> : <>
@@ -73,11 +76,11 @@ export function StartForm({ scopeId, onStarted, onImported }: Props) {
         <textarea id="analyst-request" className="text-area" rows={3} value={request} onChange={e => setRequest(e.target.value)}
           placeholder="Review the web service for security issues." />
       </>}
-      {mismatch && <Banner variant="held" message="REPLAY only works for the demo target 192.168.1.1. Choose LIVE to test your own target." />}
+      {scope && mismatch && <Banner variant="held" message="REPLAY only works for the demo target 192.168.1.1. Choose LIVE to test your own target." />}
       {mode === "LIVE" && readiness && (readiness.liveBlockers.length > 0
         ? <Banner variant="error" message={`LIVE is not ready. ${readiness.liveBlockers.join(" ")}`} />
         : <Banner variant="info" message="LIVE is ready. The scanner and a model provider are available." />)}
-      <Button variant="primary" disabled={busy || (importing ? !file : !request.trim())} onClick={start}>
+      <Button variant="primary" disabled={busy || !scope || mismatch || (importing ? !file : !request.trim())} onClick={start}>
         {busy ? "Please wait" : importing ? "Import results" : "Start scan"}
       </Button>
     </div>
