@@ -13,10 +13,20 @@ from pathlib import Path
 
 import pytest
 
+from app.features.planner.prompt import SYSTEM_PROMPT
 from app.features.planner.schemas import PlannerInput, Proposal
 from app.features.planner.service import plan_next_action, validate_proposal
 from app.features.llm.cache import DiskResponseCache, make_cache_key
 from app.shared.db import connect, create_tables
+
+
+def test_system_prompt_states_the_output_keys():
+    """The model must be told the keys. It cannot see the Python schema."""
+    for key in ("decision", "tool", "target", "profile", "rationale",
+                "basedOn", "expectedEvidence", "stopReason"):
+        assert key in SYSTEM_PROMPT, f"prompt does not name the {key} key"
+    for decision in ("runTool", "act", "importFile", "stop"):
+        assert decision in SYSTEM_PROMPT, f"prompt does not allow decision {decision}"
 
 
 # ---- Helpers ---------------------------------------------------------------- #
