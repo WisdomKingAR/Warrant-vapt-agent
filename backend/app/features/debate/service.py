@@ -9,7 +9,6 @@ A finding rejected by the evidence checker cannot be reinstated here.
 """
 
 import json
-import os
 from typing import Literal
 
 from app.features.debate.schemas import (
@@ -87,7 +86,7 @@ def debate_finding(finding: DebateFinding) -> DebateResult | None:
     })
 
     # Step 1: thesis
-    thesis_raw, _ = call_llm(
+    thesis_raw, thesis_call = call_llm(
         role="thesis",
         system_prompt=_THESIS_SYSTEM,
         user_input=thesis_input,
@@ -106,7 +105,7 @@ def debate_finding(finding: DebateFinding) -> DebateResult | None:
         "claim": thesis.claim,
         "evidence": "\n".join(finding.evidenceExcerpts),
     })
-    antithesis_raw, _ = call_llm(
+    antithesis_raw, antithesis_call = call_llm(
         role="antithesis",
         system_prompt=_ANTITHESIS_SYSTEM,
         user_input=antithesis_input,
@@ -135,9 +134,7 @@ def debate_finding(finding: DebateFinding) -> DebateResult | None:
         uncertaintyNote=final_raw.get("uncertaintyNote", ""),
     )
 
-    mode: Literal["LIVE", "REPLAY"] = (
-        "LIVE" if os.getenv("LLM_MODE", "REPLAY").upper() == "LIVE" else "REPLAY"
-    )
+    mode: Literal["LIVE", "REPLAY"] = thesis_call.label
 
     return DebateResult(
         findingId=finding.findingId,
@@ -145,4 +142,5 @@ def debate_finding(finding: DebateFinding) -> DebateResult | None:
         antithesis=antithesis,
         final=final,
         mode=mode,
+        sameModel=thesis_call.model == antithesis_call.model,
     )

@@ -11,6 +11,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from app.features.assist.api import write_report_text
 from app.features.reports.renderer import render_html, render_pdf
 from app.shared.ids import make_id
 
@@ -157,9 +158,8 @@ def assemble_report(conn: sqlite3.Connection, run_id: str) -> dict:
         # Section 5
         "impactRemediation": {
             "note": (
-                "Each finding includes an AI-generated inference. "
-                "Remediation guidance is derived from CWE and CVSS data. "
-                "Label: AI INFERENCE — not a verified human assessment."
+                "Fix advice marked as AI written is a suggestion from a model. "
+                "Nobody has verified it, and it changes no severity or status."
             ),
             "findings": findings_list,
             "debates": debates,
@@ -195,6 +195,7 @@ def generate_report(conn: sqlite3.Connection, run_id: str) -> dict:
     _REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     report_id = _next_report_id()
     data["reportId"] = report_id
+    data["ai"] = write_report_text(conn, run_id, data["mode"])
     html_path = _REPORTS_DIR / f"{report_id}.html"
 
     html_content = render_html(data, _TEMPLATE_DIR)

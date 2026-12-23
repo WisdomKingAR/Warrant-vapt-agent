@@ -212,6 +212,16 @@
   </tbody>
 </table>
 
+{% if ai and ai.summary %}
+<div class="ai-box">
+  <div class="ai-label">Written by AI ({{ ai.model }}). Not a verified human assessment</div>
+  <p style="margin-top:8px;">{{ ai.summary }}</p>
+  {% if ai.covered < ai.total %}<p>The model was given the {{ ai.covered }} most severe of {{ ai.total }} findings.</p>{% endif %}
+</div>
+{% elif not ai %}
+<p>No AI text in this report. The model was not asked, or did not answer. The scan results are complete.</p>
+{% endif %}
+
 <!-- ── Section 2: Methodology ────────────────────────────────────────────── -->
 <h2>2. Methodology</h2>
 <p>
@@ -311,13 +321,13 @@
 {% for f in impactRemediation.findings %}
 {% if f.status != "rejected" %}
 <h3>{{ f.findingId }} — {{ f.title }}</h3>
-{% if f.aiInference %}
+{% if ai and ai.advice.get(f.findingId) %}
 <div class="ai-box">
-  <div class="ai-label">⚠ AI Inference — remediation guidance</div>
-  <p style="margin-top:8px;">{{ f.aiInference }}</p>
+  <div class="ai-label">Fix advice written by AI ({{ ai.model }})</div>
+  <p style="margin-top:8px;">{{ ai.advice[f.findingId] }}</p>
 </div>
 {% else %}
-<p>No AI inference available. Manual review required.</p>
+<p>No fix advice for this finding.</p>
 {% endif %}
 {% endif %}
 {% endfor %}

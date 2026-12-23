@@ -5,11 +5,12 @@ import { Banner } from "@/shared/ui/Banner";
 import { useScopeChat } from "./useScopeChat";
 import { CheckTarget } from "./CheckTarget";
 import { AllowSummary } from "./AllowSummary";
+import { DescribeScan } from "./DescribeScan";
 
 const TOOLS = [
   { id: "nmap", name: "Nmap", help: "Finds open ports and the services behind them." },
   { id: "zap", name: "ZAP", help: "Looks for common weaknesses in websites." },
-  { id: "nikto", name: "Nikto", help: "Checks a web server for known problems. Install it on this computer first." },
+  { id: "nikto", name: "Nikto", help: "Checks a web server for known problems." },
 ];
 const JUICE_SHOP = "http://localhost:3001";
 
@@ -56,6 +57,10 @@ export function ScopeChatPage() {
 
       <div className="cols">
         <div className="form-stack">
+          <DescribeScan onSuggest={(found, tools) => {
+            setTargets(found.join("\n"));
+            if (tools.length > 0) setAllowedTools(tools);
+          }} />
           <label className="field-label" htmlFor="scope-targets">Targets, one per line</label>
           <p id="scope-targets-help" className="muted small">
             Use an address, a range, a host name, or a web address with a port such as <code>{JUICE_SHOP}</code>.

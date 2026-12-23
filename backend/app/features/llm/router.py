@@ -34,8 +34,8 @@ DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 DEFAULT_OPENROUTER_MODEL = "openrouter/auto"
 DEFAULT_QWEN_MODEL = "qwen2.5:7b"  # an Ollama tag. Set QWEN_MODEL for other providers.
 
-_GEMINI_ROLES = ("planner", "thesis", "final")
-_RETRYABLE_STATUS = {429}
+_GEMINI_ROLES = ("planner", "thesis", "final", "report", "explain", "chat")
+_RETRYABLE_STATUS = {429, 503}  # busy: worth one more try
 _THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _CODE_FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
 
@@ -234,7 +234,7 @@ class ModelRouter:
         self, provider: str, model: str, system_prompt: str, user_input: str,
         gemini_key: str, openrouter_key: str, qwen_base: str,
     ) -> Tuple[Dict[str, Any], int, int]:
-        """One provider call. A 429 gets one retry after a short wait."""
+        """One provider call. A 429 or 503 gets one retry after a short wait."""
         for attempt in range(2):
             try:
                 if provider == "gemini":

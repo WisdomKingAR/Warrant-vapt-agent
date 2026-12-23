@@ -11,7 +11,7 @@ Tagline: *No scan without authority. No finding without evidence.*
 
 ## 1. What Warrant does
 
-Warrant is a vulnerability assessment tool that runs scans from Docker and asks before it attacks. Fixed rules pick each scan step. A deterministic gateway enforces scope, profile classification, and taint rules. A human token controls the approve and reject path. Every finding is checked against raw tool output before it reaches the report. A language model is used only to write about findings (today the second opinion on a finding), never to choose what runs.
+Warrant is a vulnerability assessment tool that runs scans from Docker and asks before it attacks. Fixed rules pick each scan step. A deterministic gateway enforces scope, profile classification, and taint rules. A human token controls the approve and reject path. Every finding is checked against raw tool output before it reaches the report. A language model is used only to write about findings (report summary and fix advice, explaining a finding, a second opinion, and filling the target form from a sentence), never to choose what runs.
 
 ---
 
@@ -106,7 +106,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Last measured on 17 Dec 2026: 270 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. LIVE scanner and model calls were not exercised in that pass.
+Last measured on 23 Dec 2026: 275 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. The same day, Nmap, Nikto and the ZAP passive check ran against Juice Shop, and the four model features answered from Gemini on made up data.
 
 ---
 
@@ -142,7 +142,10 @@ Last measured on 17 Dec 2026: 270 passed, 1 skipped (the optional real nmap test
 | Evidence checker (8 deterministic rules) | implemented |
 | Findings storage, dedupe, risk priority | implemented |
 | Reports (HTML, 6 sections; PDF where host libraries support it) | implemented |
-| Debate route, persistence, report section | implemented, REPLAY fixture dependent |
+| Debate route, persistence, report section | implemented, needs a model for new findings |
+| AI report summary and fix advice | implemented, model output tried on made up data |
+| Explain a finding | implemented, model output tried on made up data |
+| Fill the target form from a sentence | implemented, model output tried |
 | Greenbone, Nessus, and Burp XML imports with scope checks | implemented, fixture tested |
 | NVD CVE enrichment with cache and tool-severity fallback | implemented, fixture tested |
 | REST API | implemented |
@@ -165,7 +168,7 @@ Every run displays a mode badge: **LIVE**, **REPLAY**, or **IMPORT**.
 
 ## 9. Prompt injection protection
 
-No model reads scan output to choose a step. The second opinion route sends capped, redacted finding fields to a model and cannot change severity or status. The gateway checks every action, and a host that only a tool named is refused.
+No model reads scan output to choose a step. The report, explain and second opinion features send capped, redacted finding fields to a model, label the answer as AI written, and cannot change severity or status. A target suggested from a sentence must be written in that sentence, and nothing is registered until you save it. The gateway checks every action, and a host that only a tool named is refused.
 
 Taint handling and gateway blocking have regression coverage. The live hostile-banner demonstration has not been run because the Docker Desktop Linux daemon is not running here.
 

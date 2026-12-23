@@ -27,6 +27,8 @@ The six required sections come from the problem statement. Order is fixed.
 | 5 | Impact and remediation | Impact statement, remediation steps, references, taken from tool output where available | findings |
 | 6 | Limitations | Testing limits, assumptions, scan failures and timeouts, imports versus live runs, rejected finding count, analyst overrides, human approvals with timestamps, assessment timestamps | actions, approvals, audit |
 
+DECISION, 23 Dec 2026. When a model answers, section 1 carries its summary and section 5 its fix advice per finding, each labelled AI written with the model name. Finding ids that were not sent and CVE ids not in the scan results are removed. Without a model the report says so and is otherwise complete. A REPLAY run sends nothing to a model unless a recorded answer exists.
+
 Tool execution summary columns: tool, profile, mode (LIVE, IMPORT, REPLAY), start, duration, status, failure note.
 
 ## 3. Disclaimer text

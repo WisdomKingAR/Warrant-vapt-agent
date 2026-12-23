@@ -40,6 +40,7 @@ export function DebateSection({ findingId }: { findingId: string }) {
             <strong>Debate result:</strong> {debate.final.status}
             <span style={{ marginLeft: "var(--space-2)", fontSize: "var(--font-size-sm)", color: debate.mode === "LIVE" ? "var(--color-mode-live)" : "var(--color-mode-replay)" }}>{debate.mode}</span>
           </p>
+          {debate.sameModel && <p className="muted small">One model argued both sides, so treat this as a weak check.</p>}
           <p><strong>For</strong><br />{debate.thesis.claim}</p>
           <p><strong>Against: {debate.antithesis.verdict}</strong><br />{debate.antithesis.note}</p>
           {debate.final.uncertaintyNote && <p><strong>Uncertainty:</strong> {debate.final.uncertaintyNote}</p>}

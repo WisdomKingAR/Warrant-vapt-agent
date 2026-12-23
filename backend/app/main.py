@@ -35,6 +35,7 @@ from app.features.approvals.router import router as approvals_router
 from app.features.approvals.service import ApprovalQueue
 from app.features.audit.router import router as audit_router
 from app.features.evidence.router import router as evidence_router
+from app.features.assist.router import router as assist_router
 from app.features.debate.router import router as debate_router
 from app.features.findings.router import router as findings_router
 from app.features.integrations.router import router as integrations_router
@@ -64,6 +65,7 @@ _LIMITS_BY_PREFIX = {
     "/api/approvals": 60,
     "/api/evidence": 60,
     "/api/debate": 10,
+    "/api/assist": 10,
     "/api/import": 5,
     "/api/integrations": 120,
 }
@@ -152,6 +154,7 @@ app.include_router(planner_router, prefix="/api")
 app.include_router(findings_router, prefix="/api")
 app.include_router(evidence_router, prefix="/api")
 app.include_router(debate_router, prefix="/api")
+app.include_router(assist_router, prefix="/api")
 app.include_router(imports_router, prefix="/api")
 app.include_router(approvals_router, prefix="/api")
 app.include_router(audit_router, prefix="/api")

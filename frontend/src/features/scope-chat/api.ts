@@ -23,3 +23,8 @@ export const checkTarget = (scopeId: string, target: string) =>
     body: JSON.stringify({ scopeId, target }),
   });
 
+export const suggestScan = (sentence: string) =>
+  api<{ targets: string[]; tools: string[]; model: string }>("/api/assist/target", {
+    method: "POST",
+    body: JSON.stringify({ sentence }),
+  });

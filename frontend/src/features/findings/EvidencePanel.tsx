@@ -6,6 +6,7 @@ import { Button } from "@/shared/ui/Button";
 import { CodeBlock } from "@/shared/ui/CodeBlock";
 import { getFinding } from "./api";
 import { DebateSection } from "./DebateSection";
+import { ExplainSection } from "./ExplainSection";
 import type { Finding } from "./types";
 
 /** Proof for one finding. Mount it with key={findingId} so it never shows the previous one. */
@@ -52,6 +53,7 @@ export function EvidencePanel({ findingId }: { findingId: string }) {
           <pre className="inference">{JSON.stringify(finding.aiInference, null, 2)}</pre>
         </section>
       )}
+      <ExplainSection findingId={finding.findingId} />
       {["high", "critical"].includes(finding.severity) && finding.status !== "rejected" && (
         <DebateSection findingId={finding.findingId} />
       )}
