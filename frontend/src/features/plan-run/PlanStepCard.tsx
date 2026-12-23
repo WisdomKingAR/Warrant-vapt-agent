@@ -20,7 +20,7 @@ export function PlanStepCard({ action, step, stopped }: { action: Action; step: 
         {action.rationale && <p>{action.rationale}</p>}
         {action.expectedEvidence && <p className="muted small">Looking for: {action.expectedEvidence}</p>}
         {action.gateDecision === "DENY" && action.gateReason && <p className="step-bad">Blocked because {blockText(action.gateReason)}.</p>}
-        {failed && action.error && <p className="step-bad">{action.error}</p>}
+        {action.error && (failed || action.status === "done") && <p className="step-bad">{action.error}</p>}
       </div>
     </li>
   );

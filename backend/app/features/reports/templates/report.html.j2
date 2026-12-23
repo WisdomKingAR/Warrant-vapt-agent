@@ -222,11 +222,30 @@
 <p>No AI text in this report. The model was not asked, or did not answer. The scan results are complete.</p>
 {% endif %}
 
+{% if coverage %}
+<div class="disclaimer" style="margin: 0 0 16px;">
+  <strong>Coverage was not complete.</strong>
+  <ul>{% for note in coverage %}<li>{{ note }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
 <!-- ── Section 2: Methodology ────────────────────────────────────────────── -->
 <h2>2. Methodology</h2>
-<p>
-  <strong>Actions executed:</strong> {{ methodology.actionsExecuted }}
-</p>
+<h3>Steps</h3>
+<table>
+  <thead><tr><th>Tool and check</th><th>Target</th><th>Result</th><th>Approval</th></tr></thead>
+  <tbody>
+    {% for s in methodology.steps %}
+    <tr>
+      <td>{{ s.tool }} {{ s.profile }}{% if s.startedAt %}<br/><small>{{ s.startedAt }}</small>{% endif %}</td>
+      <td><code>{{ s.target }}</code></td>
+      <td>{{ s.status }}{% if s.error %}<br/><small>{{ s.error }}</small>{% endif %}</td>
+      <td>{% if s.decision %}{{ s.decision }} by {{ s.approver }} at {{ s.decidedAt }}<br/><small>{{ s.reason }}</small>
+          {% elif s.status == "held" %}Waiting{% else %}Not needed, no attacks sent{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
 {% if methodology.scope %}
 <h3>Scope</h3>
 <table>
@@ -248,6 +267,7 @@
   <div class="finding-header">
     <span class="severity-tag sev-{{ f.severity | lower }}">{{ f.severity | upper }}</span>
     <strong>{{ f.title }}</strong>
+    <span style="font-size:0.8rem; color:#555;">{{ f.sources | map(attribute="tool") | unique | join(", ") }}</span>
     <span style="margin-left:auto; font-size:0.8rem; color:#555;">{{ f.findingId }}</span>
   </div>
   <div class="finding-body">
@@ -266,7 +286,7 @@
         Ref: <code>{{ ev.rawRef }}</code> &nbsp;|&nbsp;
         Captured: {{ ev.capturedAt }}
       </div>
-      <pre>{{ ev.excerpt }}</pre>
+      <pre>{{ ev.excerpt.replace("\r\n", "\n") }}</pre>
     </div>
     {% endfor %}
     {% endif %}
@@ -297,6 +317,16 @@
 {% endfor %}
 {% else %}
 <p>No findings recorded for this run.</p>
+{% endif %}
+
+{% if rejected %}
+<h3>Rejected, not counted ({{ rejected | length }})</h3>
+<table>
+  <thead><tr><th>Finding</th><th>Why it was rejected</th></tr></thead>
+  <tbody>
+    {% for f in rejected %}<tr><td>{{ f.title }}</td><td>{{ f.rejectionReason }}</td></tr>{% endfor %}
+  </tbody>
+</table>
 {% endif %}
 
 <!-- ── Section 4: Severity Distribution ──────────────────────────────────── -->

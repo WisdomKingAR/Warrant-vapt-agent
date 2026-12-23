@@ -20,6 +20,7 @@ from app.features.audit.api import record_entry
 from app.features.gateway.service import ActionGate
 from app.features.approvals.service import ApprovalQueue
 from app.shared.clock import utc_now_string
+from app.shared.watch import TargetWatch
 from app.shared.ids import make_id
 
 RESOLVER_PARAM = "resolver"
@@ -192,10 +193,12 @@ def run_adapter(
         sink.emit({"type": "actionStarted", "step": step, "tool": tool,
                    "profile": profile, "mode": run_mode})
 
-    result = adapter({
-        "actionId": action_id, "runId": runId, "tool": tool, "target": target,
-        "profile": profile, "parameters": parameters, "mode": run_mode,
-    })
+    with TargetWatch(target if run_mode == "LIVE" else "") as watched:
+        result = adapter({
+            "actionId": action_id, "runId": runId, "tool": tool, "target": target,
+            "profile": profile, "parameters": parameters, "mode": run_mode,
+        })
+    coverage = watched.note()
     if result.get("status") == "done":
         gate.observe_tool_output(result.get("findings") or [])
         raw_file = result.get("rawFilePath")
@@ -210,8 +213,8 @@ def run_adapter(
     error = result.get("error")
     if status == "done":
         conn.execute(
-            "UPDATE actions SET status = 'done', endedAt = ?, error = NULL WHERE actionId = ?",
-            (ended_at, action_id),
+            "UPDATE actions SET status = 'done', endedAt = ?, error = ? WHERE actionId = ?",
+            (ended_at, coverage, action_id),
         )
         if result.get("rawFilePath") and result.get("sha256"):
             conn.execute(

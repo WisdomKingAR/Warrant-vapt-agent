@@ -15,6 +15,7 @@ from typing import Any, Dict
 
 from app.features.adapters.nikto.parser import parse_nikto_output
 from app.features.adapters.nikto.profiles import PROFILES, TIMEOUT_SECONDS
+from app.features.adapters.nikto.softfail import catchall_check
 from app.shared.clock import utc_now_string
 from app.shared.dockertool import run_tool
 from app.shared.hashing import sha256_hex
@@ -85,8 +86,9 @@ def run_nikto_scan(action: Dict[str, Any], fixture_dir: str = "") -> Dict[str, A
     raw_ref = f"{output_source}#nikto-json"
     captured_at = utc_now_string()
 
+    check = catchall_check(web_url(target)) if has_service_part(target) else None
     findings = parse_nikto_output(raw_content, run_id, raw_ref, file_sha,
-                                  target_host=target, mode="LIVE")
+                                  target_host=target, mode="LIVE", catchall=check)
     for f in findings:
         for ev in f.get("evidence", []):
             ev["capturedAt"] = captured_at
