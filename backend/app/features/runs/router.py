@@ -15,7 +15,9 @@ from pydantic import BaseModel, Field
 import logging
 
 from app.features.audit.api import record_entry
-from app.features.runs.adapters import ADAPTERS
+from app.features.planner.api import list_steps
+from app.features.runs.adapters import ADAPTERS, TIMEOUTS
+from app.features.runs.loop import build_run_state
 from app.features.runs.resume import ResumeError, resume_run
 from app.features.runs.service import create_run, execute_action, stop_run
 from app.features.gateway.service import ActionGate, TaintMarker
@@ -185,6 +187,10 @@ async def get_run(run_id: str) -> dict:
         ).fetchall()
         run_dict = dict(row)
         run_dict["actions"] = [dict(a) for a in actions]
+        state = build_run_state(conn, run_id, row["scopeId"])
+        run_dict["plannedSteps"] = [
+            {"tool": tool, "profile": profile, "target": target, "limitSeconds": TIMEOUTS.get(tool)}
+            for tool, profile, target in list_steps(state)]
     finally:
         conn.close()
     return run_dict

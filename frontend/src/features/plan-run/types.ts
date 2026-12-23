@@ -9,6 +9,14 @@ export interface Run {
   /** Why the run stopped, for example the model or tool error behind errorThreshold. */
   stopDetail?: string | null;
   actions: Action[];
+  /** Every step this run will try. Grows if another web service is found. */
+  plannedSteps?: PlannedStep[];
+}
+export interface PlannedStep {
+  tool: string;
+  target: string;
+  profile: string;
+  limitSeconds: number | null;
 }
 export interface Action {
   actionId: string;

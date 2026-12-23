@@ -9,6 +9,7 @@ import { Button } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { postStop } from "./api";
 import { PlanStepCard } from "./PlanStepCard";
+import { ProgressBar } from "./ProgressBar";
 import { loopFailure } from "./startDemoRun";
 import type { Run } from "./types";
 import { stopText } from "./words";
@@ -61,6 +62,7 @@ export function RunView({ run, refresh, onReset }: Props) {
       {error && <div role="alert"><Banner variant="error" message={error} /></div>}
       {failure && <div role="alert"><Banner variant="error" message={`The request that drives this run failed. ${failure}`} /></div>}
       {run.stopDetail && <Banner variant="error" message={`Details: ${run.stopDetail}`} />}
+      <ProgressBar key={run.runId} run={run} />
       <div className={asking ? "cols cols-wide-side" : "narrow"}>
         {run.actions.length === 0 ? (
           <EmptyState message={working ? "Waiting for the first step" : "No steps to show"}

@@ -1,5 +1,6 @@
 "use client";
 import React from "react";
+import { Spinner } from "@/shared/ui/Spinner";
 import type { Action } from "./types";
 import { blockText, profileText, stepStatusText } from "./words";
 
@@ -14,7 +15,7 @@ export function PlanStepCard({ action, step, stopped }: { action: Action; step: 
       <div>
         <div className="log-head">
           <h2>{profileText(action.profile, action.tool)}</h2>
-          <span className="muted small">{unrun ? "Not run. The scan was stopped." : stepStatusText(action.status)}</span>
+          <span className="muted small">{action.status === "running" && !stopped && <><Spinner size={12} /> </>}{unrun ? "Not run. The scan was stopped." : stepStatusText(action.status)}</span>
         </div>
         <p className="small"><code>{action.target}</code></p>
         {action.rationale && <p>{action.rationale}</p>}

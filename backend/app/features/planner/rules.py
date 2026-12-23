@@ -70,6 +70,13 @@ def _steps(state: PlannerInput, hosts: List[str]):
                "so they need your approval.", seen)
 
 
+def list_steps(state: PlannerInput) -> List[Tuple[str, str, str]]:
+    """(tool, profile, target) for every step this run will try, done or not."""
+    hosts = [h for h in map(_single_host, state.scope.get("targets", [])) if h]
+    return [(tool, profile, target) for tool, profile, target, _, _ in _steps(state, hosts)
+            if tool in state.allowedTools]
+
+
 def next_step(state: PlannerInput) -> Proposal:
     hosts = [h for h in map(_single_host, state.scope.get("targets", [])) if h]
     if not hosts:

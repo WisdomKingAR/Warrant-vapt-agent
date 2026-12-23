@@ -16,3 +16,6 @@ def run_zap(action: dict) -> dict:
         {status, rawFilePath, sha256, findings, error}
     """
     return run_zap_scan(action)
+
+# The longest one step can run, for the progress display.
+from app.features.adapters.zap.profiles import TIMEOUT_SECONDS  # noqa: E402

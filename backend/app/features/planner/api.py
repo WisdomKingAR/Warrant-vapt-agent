@@ -6,10 +6,11 @@ Other features import only through this file, never service or schemas directly.
 import sqlite3
 from typing import Any, Dict, Optional
 
+from app.features.planner.rules import list_steps
 from app.features.planner.schemas import PlannerInput, Proposal
 from app.features.planner.service import plan_next_action
 
-__all__ = ["PlannerInput", "Proposal", "get_next_proposal"]
+__all__ = ["PlannerInput", "Proposal", "get_next_proposal", "list_steps"]
 
 
 def get_next_proposal(
