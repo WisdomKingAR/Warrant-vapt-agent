@@ -106,7 +106,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Last measured on 23 Dec 2026: 275 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. The same day, Nmap, Nikto and the ZAP passive check ran against Juice Shop, and the four model features answered from Gemini on made up data.
+Last measured on 23 Dec 2026: 275 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. The same day, a full scan (Nmap, ZAP passive, Nikto, then the approved ZAP active scan) ran from the app against Juice Shop through to the report, and the four model features answered from Gemini on made up data.
 
 ---
 

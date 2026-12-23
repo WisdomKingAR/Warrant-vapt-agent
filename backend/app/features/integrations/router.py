@@ -16,7 +16,7 @@ router = APIRouter(prefix="/integrations", tags=["integrations"])
 # Static matrix. Honesty labels per AGENTS.md.
 MATRIX = [
     {"tool": "Nmap",        "status": "implemented", "mode": "LIVE/REPLAY", "notes": "Service detection run live on Juice Shop, 23 Dec 2026. Discovery profile not run live"},
-    {"tool": "OWASP ZAP",   "status": "implemented", "mode": "LIVE/REPLAY", "notes": "Passive check run live on Juice Shop, 23 Dec 2026. Active scan not run live"},
+    {"tool": "OWASP ZAP",   "status": "implemented", "mode": "LIVE/REPLAY", "notes": "Passive check and approved active scan run live on Juice Shop, 23 Dec 2026"},
     {"tool": "Nikto",       "status": "implemented", "mode": "LIVE/REPLAY", "notes": "Run live on Juice Shop, 23 Dec 2026. Juice Shop crashed once mid scan, so results may be incomplete"},
     {"tool": "Greenbone / OpenVAS", "status": "implemented", "mode": "IMPORT", "notes": "XML parser and scope-checked ingestion fixture-tested"},
     {"tool": "Nessus",      "status": "implemented", "mode": "IMPORT", "notes": "XML parser and scope-checked ingestion fixture-tested"},
