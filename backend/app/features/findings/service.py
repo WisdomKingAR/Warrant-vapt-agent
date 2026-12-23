@@ -9,6 +9,7 @@ import json
 import re
 import sqlite3
 
+from app.features.findings.overlaps import issue_of
 from app.features.findings.schemas import FindingIn
 from app.shared.clock import utc_now_string
 from app.shared.ids import make_id
@@ -90,17 +91,14 @@ def _rule_title(title: str) -> str:
     return re.sub(r" \(\d+ (pages|paths)\)$", "", title)
 
 
-# The same problem under two tools' rule ids.
-_SAME_PROBLEM = [{("zap", "10098"), ("nikto", "999986")}]  # wildcard CORS
-
-
 def _same_issue(title: str, sources: list, finding: dict) -> bool:
     new = (finding.get("sources") or [{}])[0]
     key = (new.get("tool"), str(new.get("ruleId")))
-    old = {(s.get("tool"), str(s.get("ruleId"))) for s in sources}
+    old = [(s.get("tool"), str(s.get("ruleId"))) for s in sources]
     if key in old and _rule_title(title) == _rule_title(finding.get("title", "")):
         return True
-    return any(key in group and old & group for group in _SAME_PROBLEM)
+    issue = issue_of(*key, finding.get("title", ""))
+    return bool(issue) and any(issue_of(*other, title) == issue for other in old)
 
 
 def find_repeat(conn: sqlite3.Connection, finding: dict) -> str | None:

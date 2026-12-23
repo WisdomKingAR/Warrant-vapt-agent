@@ -4,6 +4,7 @@ import json
 import time
 
 import httpx
+import pytest
 
 from app.features.adapters.nikto import softfail
 from app.features.adapters.nikto.parser import parse_nikto_output
@@ -141,3 +142,37 @@ def test_the_false_file_check_waits_for_a_target_that_is_restarting(monkeypatch)
     monkeypatch.setattr(softfail.time, "sleep", lambda _s: None)
     check = softfail.catchall_check("http://localhost:3001")
     assert check is not None and check("/.htpasswd")
+
+
+@pytest.mark.parametrize("first, second", [
+    (("zap", "10038-1", "CSP Header Not Set"), ("nuclei", "http-missing-security-headers:content-security-policy", "a")),
+    (("nikto", "013587", "Suggested security header missing: strict-transport-security."),
+     ("nuclei", "http-missing-security-headers:strict-transport-security", "b")),
+    (("nikto", "999100", "Uncommon header(s) 'x-recruiting' found"), ("nuclei", "x-recruiting-header", "c")),
+    (("nikto", "999996", "robots.txt contains 1 entry"), ("nuclei", "robots-txt-endpoint", "d")),
+])
+def test_overlapping_results_become_one_finding(tmp_path, first, second):
+    conn = _conn()
+    store_adapter_findings(conn, "R-1", "S-1", [_finding(tmp_path, *first)])
+    store_adapter_findings(conn, "R-1", "S-1", [_finding(tmp_path, *second)])
+    report = assemble_report(conn, "R-1")
+    assert [s["tool"] for s in report["findings"][0]["sources"]] == [first[0], second[0]]
+    assert len(report["findings"]) == 1
+
+
+def test_an_unrelated_uncommon_header_is_not_merged(tmp_path):
+    conn = _conn()
+    store_adapter_findings(conn, "R-1", "S-1", [
+        _finding(tmp_path, "nikto", "999100", "Uncommon header(s) 'x-other' found"),
+        _finding(tmp_path, "nuclei", "x-recruiting-header", "X-Recruiting Header")])
+    assert len(assemble_report(conn, "R-1")["findings"]) == 2
+
+
+def test_a_second_tools_evidence_is_checked_before_it_is_added(tmp_path):
+    conn = _conn()
+    store_adapter_findings(conn, "R-1", "S-1", [_finding(tmp_path, "zap", "10098", "CORS", "medium")])
+    invented = _finding(tmp_path, "nikto", "999986", "allow-origin is *")
+    invented["evidence"][0]["excerpt"] = "text that is in no file"
+    store_adapter_findings(conn, "R-1", "S-1", [invented])
+    found = assemble_report(conn, "R-1")["findings"][0]
+    assert [s["tool"] for s in found["sources"]] == ["zap"] and len(found["evidenceItems"]) == 1

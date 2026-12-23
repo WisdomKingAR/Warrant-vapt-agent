@@ -160,6 +160,15 @@ def _check_evidence(
     return None, content
 
 
+def evidence_problem(conn: sqlite3.Connection, finding: dict) -> Optional[str]:
+    """Why this evidence cannot be trusted, or None. For evidence added later."""
+    for ev in finding.get("evidence", []):
+        reason, _ = _check_evidence(conn, finding, ev)
+        if reason is not None:
+            return reason
+    return None
+
+
 def _check_cwe(finding: dict) -> Optional[str]:
     """Rule 5. CWE ids must be well formed and must not come from a model."""
     cwes = finding.get("cwe", []) or []

@@ -110,4 +110,4 @@ Template, renderer, severity chart and sample report are all unbuilt.
 2. The report lists every step with its result and, for active checks, who approved it, when and why.
 3. Coverage warnings appear for steps that did not finish and for a target that stopped answering during a step.
 4. A Nikto file finding is rejected when the site returns the same page for a made up address.
-5. The wildcard CORS result from ZAP and Nikto is one finding with both sources. Other overlaps between tools are not merged.
+5. Rules listed in `features/findings/overlaps.py` become one finding with every source: wildcard CORS, missing content security policy, missing strict transport security, the recruiting header and robots.txt. Anything not listed stays separate. Evidence from the later tool is checked before it is added.
