@@ -108,7 +108,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Last measured on 23 Dec 2026: 288 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. The same day, a full scan (Nmap, ZAP passive, Nikto, then the approved ZAP active scan) ran from the app against Juice Shop through to the report, and the four model features answered from Gemini on made up data. WhatWeb and testssl.sh were later run through their adapters on the lab. One approved Nuclei run returned one finding, but Juice Shop ran out of memory during it, so it did not cover the target. A scan whose target restarts part way is still reported as done.
+Last measured on 23 Dec 2026: 288 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. The same day, a full scan (Nmap, ZAP passive, Nikto, then the approved ZAP active scan) ran from the app against Juice Shop through to the report, and the four model features answered from Gemini on made up data. WhatWeb and testssl.sh were later run through their adapters on the lab. One approved Nuclei run returned one finding, but Juice Shop ran out of memory during it, so it did not cover the target. A second approved run completed with 19 matches. Warrant now warns when a target stops answering during a step.
 
 ---
 
@@ -143,7 +143,7 @@ Last measured on 23 Dec 2026: 288 passed, 1 skipped (the optional real nmap test
 | Nikto adapter (REPLAY fixtures) | implemented |
 | WhatWeb adapter | implemented, LIVE only |
 | testssl.sh adapter (protocols, certificate, headers) | implemented, LIVE only |
-| Nuclei adapter (held for approval) | partial, one live run, cut short by a target crash |
+| Nuclei adapter (held for approval) | implemented, LIVE only |
 | Evidence checker (8 deterministic rules) | implemented |
 | Findings storage, dedupe, risk priority | implemented |
 | Reports (HTML, 6 sections; PDF where host libraries support it) | implemented |

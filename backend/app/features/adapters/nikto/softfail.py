@@ -4,23 +4,28 @@ Nikto reads that as "file found". Ask for a made up address first, and treat
 every path that returns the same page as not existing.
 """
 
+import time
 import uuid
 from typing import Callable, Optional
 
 import httpx
 
 _MAX_CHECKS = 150
+_WAIT_TRIES = 30  # two seconds apart, a scanned target may be restarting
 
 
 def catchall_check(base_url: str) -> Optional[Callable[[str], bool]]:
     """A test for one path, or None when the site answers unknown paths honestly."""
     base = base_url.rstrip("/")
     client = httpx.Client(verify=False, timeout=10)
-    try:
-        made_up = client.get(f"{base}/warrant-{uuid.uuid4().hex}.bak")
-    except httpx.HTTPError:
-        return None
-    if made_up.status_code != 200:
+    made_up = None
+    for _ in range(_WAIT_TRIES):
+        try:
+            made_up = client.get(f"{base}/warrant-{uuid.uuid4().hex}.bak")
+            break
+        except httpx.HTTPError:
+            time.sleep(2)
+    if made_up is None or made_up.status_code != 200:
         return None
     seen: dict = {}
 

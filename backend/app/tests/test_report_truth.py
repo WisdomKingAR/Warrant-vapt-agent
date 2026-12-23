@@ -3,6 +3,9 @@
 import json
 import time
 
+import httpx
+
+from app.features.adapters.nikto import softfail
 from app.features.adapters.nikto.parser import parse_nikto_output
 from app.features.reports.service import assemble_report
 from app.features.runs.ingest import store_adapter_findings
@@ -106,3 +109,35 @@ def test_watch_says_nothing_about_a_target_that_never_answered(monkeypatch):
     with watch.TargetWatch("http://localhost:3001", interval=0.01) as seen:
         time.sleep(0.05)
     assert seen.note() is None
+
+
+def test_evidence_in_a_file_with_one_json_object_per_line_is_found(tmp_path):
+    """Nuclei writes JSONL. With two matches the whole file is not one JSON document."""
+    conn = _conn()
+    line = json.dumps({"request": "GET /a HTTP/1.1\r\nHost: x\r\n", "response": "HTTP/1.1 200 OK\r\nX: 1\r\n"})
+    raw = f"{line}\n{line}\n"
+    path = tmp_path / "n.jsonl"
+    path.write_bytes(raw.encode())
+    finding = _finding(tmp_path, "nuclei", "t", "match")
+    finding["evidence"][0].update(rawRef=str(path), excerpt="HTTP/1.1 200 OK\r\nX: 1", sha256=sha256_hex(raw))
+    store_adapter_findings(conn, "R-1", "S-1", [finding])
+    assert assemble_report(conn, "R-1")["rejected"] == []
+
+
+def test_the_false_file_check_waits_for_a_target_that_is_restarting(monkeypatch):
+    calls = {"n": 0}
+
+    class Client:
+        def __init__(self, **_kw):
+            pass
+
+        def get(self, url):
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise httpx.ConnectError("restarting")
+            return httpx.Response(200, content=b"home")
+
+    monkeypatch.setattr(softfail.httpx, "Client", Client)
+    monkeypatch.setattr(softfail.time, "sleep", lambda _s: None)
+    check = softfail.catchall_check("http://localhost:3001")
+    assert check is not None and check("/.htpasswd")

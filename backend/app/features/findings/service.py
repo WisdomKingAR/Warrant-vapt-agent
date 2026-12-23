@@ -100,7 +100,7 @@ def _same_issue(title: str, sources: list, finding: dict) -> bool:
     old = {(s.get("tool"), str(s.get("ruleId"))) for s in sources}
     if key in old and _rule_title(title) == _rule_title(finding.get("title", "")):
         return True
-    return any(key in group and key not in old and old & group for group in _SAME_PROBLEM)
+    return any(key in group and old & group for group in _SAME_PROBLEM)
 
 
 def find_repeat(conn: sqlite3.Connection, finding: dict) -> str | None:

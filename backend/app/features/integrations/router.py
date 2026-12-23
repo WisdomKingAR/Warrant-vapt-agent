@@ -20,7 +20,7 @@ MATRIX = [
     {"tool": "Nikto",       "status": "implemented", "mode": "LIVE/REPLAY", "notes": "Run live on Juice Shop, 23 Dec 2026. Juice Shop crashed once mid scan, so results may be incomplete"},
     {"tool": "WhatWeb",     "status": "implemented", "mode": "LIVE", "notes": "Debian package in a local image"},
     {"tool": "testssl.sh",  "status": "implemented", "mode": "LIVE", "notes": "HTTPS services only, without vulnerability probes"},
-    {"tool": "Nuclei",      "status": "partial", "mode": "LIVE", "notes": "Ran live after approval, 23 Dec 2026. Juice Shop crashed during the run, so coverage is incomplete"},
+    {"tool": "Nuclei",      "status": "implemented", "mode": "LIVE", "notes": "Held for approval. Full run on Juice Shop, 23 Dec 2026"},
     {"tool": "Greenbone / OpenVAS", "status": "implemented", "mode": "IMPORT", "notes": "XML parser and scope-checked ingestion fixture-tested"},
     {"tool": "Nessus",      "status": "implemented", "mode": "IMPORT", "notes": "XML parser and scope-checked ingestion fixture-tested"},
     {"tool": "Burp Suite",  "status": "implemented", "mode": "IMPORT", "notes": "XML parser and scope-checked ingestion fixture-tested"},
