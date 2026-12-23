@@ -1,7 +1,7 @@
 """Nikto subprocess runner, docs/12 step A3.
 
 REPLAY mode (NIKTO_FIXTURE_DIR env var set): reads JSON or text from fixture directory.
-LIVE mode: runs nikto binary. Requires the binary in PATH.
+LIVE mode: runs Nikto from its container. Requires Docker.
 
 Nikto is classified passive per docs/05 section 2.
 Raw output is saved to run output dir. Binary output path comes from profiles.py.
@@ -10,13 +10,13 @@ Raw output is saved to run output dir. Binary output path comes from profiles.py
 import json
 import os
 import subprocess
-import shutil
 from pathlib import Path
 from typing import Any, Dict
 
 from app.features.adapters.nikto.parser import parse_nikto_output
 from app.features.adapters.nikto.profiles import PROFILES, TIMEOUT_SECONDS
 from app.shared.clock import utc_now_string
+from app.shared.dockertool import run_tool
 from app.shared.hashing import sha256_hex
 from app.shared.ids import make_id
 from app.shared.targets import has_service_part, parse_target, web_url
@@ -52,11 +52,6 @@ def run_nikto_scan(action: Dict[str, Any], fixture_dir: str = "") -> Dict[str, A
         return _replay_from_fixture(resolved_fixture_dir, run_id, action_id, target)
 
     # LIVE mode.
-    if not shutil.which("nikto") and not shutil.which("perl"):
-        return {"status": "failed",
-                "error": "nikto binary not available in this environment",
-                "rawFilePath": None, "sha256": None, "findings": []}
-
     run_dir = Path(os.getenv("RUN_OUTPUT_DIR", "/tmp/warrant_runs")) / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     raw_file = run_dir / f"{action_id}_nikto.json"
@@ -66,21 +61,23 @@ def run_nikto_scan(action: Dict[str, Any], fixture_dir: str = "") -> Dict[str, A
     except ValueError as exc:
         return {"status": "failed", "error": f"invalid target: {exc}",
                 "rawFilePath": None, "sha256": None, "findings": []}
-    args = ["nikto"] + PROFILES[profile] + [str(raw_file), "-h", host_arg]
+    args = PROFILES[profile] + [f"/out/{raw_file.name}", "-h", host_arg]
 
     try:
-        proc = subprocess.run(args, capture_output=True, timeout=TIMEOUT_SECONDS)
+        proc = run_tool("nikto", args, name=f"warrant-{run_id}-{action_id}",
+                        timeout=TIMEOUT_SECONDS, out_dir=run_dir)
     except subprocess.TimeoutExpired:
         return {"status": "timedOut", "error": f"nikto timed out after {TIMEOUT_SECONDS}s",
                 "rawFilePath": str(raw_file) if raw_file.exists() else None,
                 "sha256": None, "findings": []}
-    except FileNotFoundError:
-        return {"status": "failed", "error": "nikto binary not found",
+    except FileNotFoundError as exc:
+        return {"status": "failed", "error": str(exc),
                 "rawFilePath": None, "sha256": None, "findings": []}
 
     output_source = raw_file if raw_file.exists() else None
     if output_source is None:
-        return {"status": "failed", "error": "nikto ran but produced no output file",
+        stderr = proc.stderr.decode("utf-8", errors="replace")[-500:]
+        return {"status": "failed", "error": f"nikto produced no output file: {stderr}",
                 "rawFilePath": None, "sha256": None, "findings": []}
 
     raw_content = output_source.read_text(encoding="utf-8", errors="replace")

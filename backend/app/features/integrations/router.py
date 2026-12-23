@@ -5,10 +5,11 @@ GET /integrations/readiness what is configured on this machine right now
 """
 
 import os
-import shutil
 
 import httpx
 from fastapi import APIRouter, status
+
+from app.shared.dockertool import docker_ready
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
 
@@ -60,17 +61,14 @@ def get_readiness() -> dict:
     qwen = bool(os.getenv("QWEN_BASE_URL"))
     openrouter = bool(os.getenv("OPENROUTER_API_KEY"))
     zap = _zap_status()
-    tools = {
-        "nmap": {"found": shutil.which("nmap") is not None},
-        "nikto": {"found": shutil.which("nikto") is not None},
-        "zap": zap,
-    }
+    docker = docker_ready()
+    tools = {"nmap": {"found": docker}, "nikto": {"found": docker}, "zap": zap}
     blockers = []
     if not (gemini or qwen or openrouter):
         blockers.append("No model provider is configured. Set GEMINI_API_KEY, QWEN_BASE_URL "
                         "or OPENROUTER_API_KEY in backend/app.env and restart the backend.")
-    if not tools["nmap"]["found"]:
-        blockers.append("nmap was not found on PATH. Install it or leave nmap out of the allowed tools.")
+    if not docker:
+        blockers.append("Docker is not running, so Nmap and Nikto cannot start. Open Docker Desktop.")
     if not zap["reachable"]:
         blockers.append(zap.get("problem", "ZAP is not reachable."))
     return {

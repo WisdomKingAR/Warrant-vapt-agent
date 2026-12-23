@@ -17,3 +17,5 @@ _SETTINGS = (
 def _clean_outside_settings(monkeypatch):
     for name in _SETTINGS:
         monkeypatch.delenv(name, raising=False)
+    # No test may start a real scanner container by accident.
+    monkeypatch.setenv("WARRANT_DOCKER", "docker-disabled-in-tests")

@@ -88,7 +88,7 @@ def test_parser_malformed_xml_raises():
 
 
 def test_runner_no_binary_returns_failed(tmp_path):
-    """If nmap binary is absent the runner must return status=failed, no exception."""
+    """If Docker is absent the runner must return status=failed, no exception."""
     from app.features.adapters.nmap.runner import run_nmap_subprocess
 
     action = {"actionId": "A001", "runId": "R004", "tool": "nmap",

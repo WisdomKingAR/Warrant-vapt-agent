@@ -141,16 +141,16 @@ def test_nmap_receives_a_bare_host_and_the_port(tmp_path):
 
     action = {"actionId": "A-1", "runId": "R-1", "tool": "nmap", "mode": "LIVE",
               "target": "http://localhost:3001/", "profile": "nmapServiceDetect", "parameters": {}}
-    with patch.object(runner, "_nmap_available", return_value=True), \
-            patch.object(runner.subprocess, "run", side_effect=fake_run):
+    with patch.object(runner, "run_tool", side_effect=lambda service, args, **kw: fake_run(args)):
         runner.run_nmap_subprocess(action, tmp_path)
     assert seen["args"][-1] == "localhost"
     assert "-p" in seen["args"] and seen["args"][seen["args"].index("-p") + 1] == "3001"
 
 
-@pytest.mark.skipif(os.getenv("WARRANT_LIVE_TESTS") != "1" or shutil.which("nmap") is None,
-                    reason="opt in: WARRANT_LIVE_TESTS=1 and nmap on PATH")
-def test_real_nmap_finds_a_local_web_port(tmp_path):
+@pytest.mark.skipif(os.getenv("WARRANT_LIVE_TESTS") != "1" or shutil.which("docker") is None,
+                    reason="opt in: WARRANT_LIVE_TESTS=1 and Docker running")
+def test_real_nmap_finds_a_local_web_port(tmp_path, monkeypatch):
+    monkeypatch.setenv("WARRANT_DOCKER", "docker")
     from app.features.adapters.nmap.runner import run_nmap_subprocess
 
     from http.server import BaseHTTPRequestHandler, HTTPServer

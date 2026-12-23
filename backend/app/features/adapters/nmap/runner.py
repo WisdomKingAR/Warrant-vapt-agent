@@ -3,7 +3,7 @@
 Runs nmap with a fixed argument list from profiles.py, saves the raw XML output
 to a run directory, computes sha256, and hands the raw file to the parser.
 
-If the nmap binary is not found or Docker is not available, the runner returns
+Nmap runs from its container. If Docker is not available, the runner returns
 a failed status with an honest error message. It never invents output.
 
 Timeout: TIMEOUT_SECONDS from profiles.py. Kill process on timeout, mark timedOut.
@@ -13,20 +13,16 @@ Raw file is kept even on failure so the caller can inspect it.
 import os
 import re
 import subprocess
-import shutil
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 from app.features.adapters.nmap.parser import parse_nmap_xml
 from app.features.adapters.nmap.profiles import PROFILES, TIMEOUT_SECONDS, build_args
 from app.shared.clock import utc_now_string
+from app.shared.dockertool import run_tool
 from app.shared.hashing import sha256_hex
 from app.shared.ids import make_id
 from app.shared.targets import parse_target
-
-
-def _nmap_available() -> bool:
-    return shutil.which("nmap") is not None
 
 
 _PORT_LIST = re.compile(r"^\d{1,5}(?:-\d{1,5})?(?:,\d{1,5}(?:-\d{1,5})?)*$")
@@ -73,10 +69,6 @@ def run_nmap_subprocess(
     if resolved_fixture_dir:
         return _replay_from_fixture(resolved_fixture_dir, profile, run_id)
 
-    if not _nmap_available():
-        return {"status": "failed", "error": "nmap binary not available in this environment",
-                "rawFilePath": None, "sha256": None, "findings": []}
-
     try:
         parsed_target = parse_target(target)
     except ValueError as exc:
@@ -86,33 +78,32 @@ def run_nmap_subprocess(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     raw_file = output_dir / f"{action_id}_nmap.xml"
-    # nmap wants a bare host. The URL and port were reduced above.
-    args = ["nmap"] + build_args(profile, ports) + [str(raw_file), parsed_target.host]
+    # nmap wants a bare host. The URL and port were reduced above. "-" sends
+    # the XML to stdout, so the container needs no mounted folder.
+    args = build_args(profile, ports) + ["-", parsed_target.host]
 
     try:
-        proc = subprocess.run(
-            args,
-            capture_output=True,
-            timeout=TIMEOUT_SECONDS,
-        )
+        proc = run_tool("nmap", args, name=f"warrant-{run_id}-{action_id}",
+                        timeout=TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired:
         return {"status": "timedOut", "error": f"nmap timed out after {TIMEOUT_SECONDS}s",
                 "rawFilePath": str(raw_file) if raw_file.exists() else None,
                 "sha256": None, "findings": []}
-    except FileNotFoundError:
-        return {"status": "failed", "error": "nmap binary not found",
+    except FileNotFoundError as exc:
+        return {"status": "failed", "error": str(exc),
                 "rawFilePath": None, "sha256": None, "findings": []}
 
     if proc.returncode != 0:
-        stderr = proc.stderr.decode("utf-8", errors="replace")[:500]
+        stderr = proc.stderr.decode("utf-8", errors="replace")[-500:]
         return {"status": "failed", "error": f"nmap exit {proc.returncode}: {stderr}",
                 "rawFilePath": str(raw_file) if raw_file.exists() else None,
                 "sha256": None, "findings": []}
 
-    if not raw_file.exists():
-        return {"status": "failed", "error": "nmap ran but produced no output file",
+    if not proc.stdout.strip():
+        return {"status": "failed", "error": "nmap ran but produced no output",
                 "rawFilePath": None, "sha256": None, "findings": []}
 
+    raw_file.write_bytes(proc.stdout)
     xml_content = raw_file.read_text(encoding="utf-8", errors="replace")
     file_sha = sha256_hex(xml_content)
     captured_at = utc_now_string()

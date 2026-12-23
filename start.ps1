@@ -1,6 +1,7 @@
 # Starts the Warrant backend (port 8000) and frontend (port 3000) in this window.
 # Ctrl+C or closing the window stops both.
-param([switch]$NoBrowser)
+# It also starts ZAP and Juice Shop in Docker. -NoDocker skips that, for the demo only.
+param([switch]$NoBrowser, [switch]$NoDocker)
 
 $backend = Join-Path $PSScriptRoot 'backend'
 $frontend = Join-Path $PSScriptRoot 'frontend'
@@ -22,6 +23,21 @@ foreach ($port in 8000, 3000) {
         Write-Host "Port $port is already in use by process $($busy.OwningProcess). Please close it, then try again."
         exit 1
     }
+}
+
+if (-not $NoDocker) {
+    docker info *> $null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Docker is not running. Open Docker Desktop and try again, or use .\start.ps1 -NoDocker for the demo only."
+        exit 1
+    }
+    $compose = @('compose')
+    $envFile = Join-Path $backend '.env'
+    if (Test-Path $envFile) { $compose += '--env-file', $envFile }
+    $compose += '-f', (Join-Path $PSScriptRoot 'lab\docker-compose.yml'), 'up', '-d', 'zap', 'juice-shop'
+    docker @compose
+    if ($LASTEXITCODE -ne 0) { Write-Host 'The lab containers did not start. See the messages above.'; exit 1 }
+    Write-Host 'ZAP and Juice Shop are starting. ZAP can take a minute or two to answer.'
 }
 
 # Stops a process we started and everything it spawned, by process id.
