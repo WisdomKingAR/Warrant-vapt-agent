@@ -20,12 +20,12 @@ from app.features.scope.api import check_target
 from app.shared.hashing import sha256_hex
 from app.shared.targets import parse_target
 
-# Provisional classification table, docs/05 section 2. niktoDefault may be
-# reclassified active if the organizers say Nikto counts as an active scan.
+# Classification table, docs/05 section 2. niktoDefault is active: it sends
+# thousands of requests and crashed the lab target, so the analyst approves it.
 PROFILES = {
     "nmap": {"nmapDiscovery": "passive", "nmapServiceDetect": "passive"},
     "zap": {"zapBaseline": "passive", "zapActiveScan": "active"},
-    "nikto": {"niktoDefault": "passive"},
+    "nikto": {"niktoDefault": "active"},
     "whatweb": {"whatwebIdentify": "passive"},
     "testssl": {"testsslCheck": "passive"},
     "nuclei": {"nucleiScan": "active"},

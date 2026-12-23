@@ -140,8 +140,8 @@ def test_rule_order_with_every_tool(url, tls):
             break
         steps.append(proposal.profile)
         history.append({"tool": proposal.tool, "profile": proposal.profile, "target": proposal.target})
-    passive = ["nmapServiceDetect", "whatwebIdentify", "zapBaseline", "niktoDefault"]
-    assert steps == passive + (["testsslCheck"] if tls else []) + ["zapActiveScan", "nucleiScan"]
+    passive = ["nmapServiceDetect", "whatwebIdentify", "zapBaseline"]
+    assert steps == passive + (["testsslCheck"] if tls else []) + ["niktoDefault", "zapActiveScan", "nucleiScan"]
 
 
 def test_a_nuclei_run_with_no_match_is_done_not_failed(monkeypatch, tmp_path):

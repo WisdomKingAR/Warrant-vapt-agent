@@ -27,7 +27,7 @@ def _port(port, service, host="localhost"):
     return {"id": f"F-{port}", "host": host, "port": port, "service": service}
 
 
-def test_nmap_then_passive_checks_then_the_held_attack():
+def test_nmap_then_passive_checks_then_the_held_ones():
     steps, stop = _walk(["http://localhost:3001"])
     url = "http://localhost:3001"
     assert steps == [("nmapServiceDetect", url), ("zapBaseline", url),

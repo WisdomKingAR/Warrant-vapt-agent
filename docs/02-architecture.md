@@ -10,7 +10,7 @@ Implementation status: nothing is implemented. All components below are planned.
 
 ## 1. Principle
 
-DECISION, changed 23 Dec 2026. Deterministic code proposes and disposes. Tool adapters are plain code, not agents. The planner is a set of fixed rules (`planner/rules.py`): Nmap service detection on each host, then ZAP passive and Nikto on each web service, then ZAP active scan, held for approval. Every proposal passes through the ActionGate before it can run, and anything a tool returns is treated as untrusted data. No model is involved in choosing a step. Where later sections say the planner is an LLM, or give it a call budget, they describe the earlier design.
+DECISION, changed 23 Dec 2026. Deterministic code proposes and disposes. Tool adapters are plain code, not agents. The planner is a set of fixed rules (`planner/rules.py`): Nmap service detection on each host, then ZAP passive on each web service, then Nikto and the ZAP active scan, both held for approval. Every proposal passes through the ActionGate before it can run, and anything a tool returns is treated as untrusted data. No model is involved in choosing a step. Where later sections say the planner is an LLM, or give it a call budget, they describe the earlier design.
 
 ## 2. Component flow
 

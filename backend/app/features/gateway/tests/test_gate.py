@@ -38,7 +38,7 @@ def test_profile_table_matches_docs_05_section_2():
     assert PROFILES == {
         "nmap": {"nmapDiscovery": "passive", "nmapServiceDetect": "passive"},
         "zap": {"zapBaseline": "passive", "zapActiveScan": "active"},
-        "nikto": {"niktoDefault": "passive"},
+        "nikto": {"niktoDefault": "active"},
         "whatweb": {"whatwebIdentify": "passive"},
         "testssl": {"testsslCheck": "passive"},
         "nuclei": {"nucleiScan": "active"},

@@ -5,6 +5,7 @@ import type { Approval } from "./types";
 
 // Only active scans are held: what each one is and what it sends.
 const ACTIVE: Record<string, { step: string; sends: string }> = {
+  niktoDefault: { step: "Web server check with Nikto", sends: "Thousands of requests for files and settings" },
   zapActiveScan: { step: "Active web scan with ZAP", sends: "Test attacks against the website" },
   nucleiScan: { step: "Known problem checks with Nuclei", sends: "Thousands of probing requests to the website" },
 };

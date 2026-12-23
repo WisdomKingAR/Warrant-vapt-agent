@@ -29,10 +29,10 @@ DECISION, draft. The ActionGate classifies from the table in code, not from the 
 | nmapDiscovery | Nmap | Host and port discovery | passive | ALLOW if in scope |
 | nmapServiceDetect | Nmap | Service and version detection | passive | ALLOW if in scope |
 | zapBaseline | ZAP | Spider plus passive rules | passive | ALLOW if in scope |
-| niktoDefault | Nikto | Default web server checks | passive | ALLOW if in scope |
+| niktoDefault | Nikto | Default web server checks | active | HOLD for approval |
 | zapActiveScan | ZAP | Active scan that sends attack payloads | active | HOLD until human approves |
 
-Open item. Nikto sends many requests and some of its checks may be intrusive. Ask the organizers whether it counts as active. If unclear, reclassify niktoDefault as active so it is held. Record the answer here.
+DECISION, 23 Dec 2026. niktoDefault is active and held. It sends thousands of requests and the lab target ran out of memory during it.
 
 No exploit execution adapter exists in P0. Metasploit is not supported.
 
