@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from app.features.adapters.zap.parser import parse_zap_alerts
+from app.features.adapters.zap.proof import attach_messages
 from app.features.adapters.zap.profiles import (
     PROFILES,
     TIMEOUT_SECONDS,
@@ -179,6 +180,7 @@ def _live_zap(base_url: str, api_key: str, profile: str, target: str,
                                      params={"baseurl": target, "start": "0", "count": "5000"})
             alerts_resp.raise_for_status()
             alerts = alerts_resp.json().get("alerts", [])
+            attach_messages(client, alerts)
 
     except httpx.TimeoutException:
         return {"status": "timedOut", "error": f"ZAP request timed out after {TIMEOUT_SECONDS}s",

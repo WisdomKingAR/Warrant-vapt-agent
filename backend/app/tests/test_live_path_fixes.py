@@ -478,3 +478,40 @@ def test_rules_check_a_web_port_nmap_found_on_a_typed_host(conn, tmp_path):
     assert [tuple(r) for r in rows][:2] == [("nmapServiceDetect", "localhost", "done"),
                                             ("zapBaseline", "https://localhost:9443", "done")]
     assert reason == "awaitingApproval"
+
+
+class _ZapWithMessages(_FakeZapClient):
+    ALERT = dict(_FakeZapClient.ALERT, evidence="", messageId="6")
+
+    def get(self, path, params=None):
+        if path.endswith("/core/view/message/"):
+            return _Resp({"message": {
+                "requestHeader": "GET http://localhost:3001/ HTTP/1.1\r\nhost: localhost:3001\r\n"
+                                 "cookie: session=s3cret\r\n\r\n",
+                "responseHeader": "HTTP/1.1 200 OK\r\nSet-Cookie: token=s3cret; Path=/\r\n"
+                                  "X-Frame-Options: SAMEORIGIN\r\n\r\n",
+                "responseBody": "<html></html>"}})
+        return super().get(path, params)
+
+
+def test_zap_evidence_is_the_request_and_response_that_triggered_the_alert(conn, tmp_path, monkeypatch):
+    from app.features.adapters.zap.runner import run_zap_scan
+    from app.features.findings import api as findings_api
+
+    monkeypatch.setenv("ZAP_BASE_URL", "http://localhost:8090")
+    monkeypatch.setenv("RUN_OUTPUT_DIR", str(tmp_path))
+    monkeypatch.setattr(httpx, "Client", _ZapWithMessages)
+    result = run_zap_scan({"actionId": "A-9", "runId": "R-9", "tool": "zap", "mode": "LIVE",
+                           "target": "http://localhost:3001", "profile": "zapBaseline", "parameters": {}})
+
+    finding = result["findings"][0]
+    excerpts = [e["excerpt"] for e in finding["evidence"]]
+    assert excerpts[0] == "GET http://localhost:3001/ HTTP/1.1"
+    assert excerpts[1].startswith("HTTP/1.1 200 OK") and "X-Frame-Options" in excerpts[1]
+    assert len(excerpts) == 2  # an absent header has no matched text to quote
+
+    stored = findings_api.store_finding(conn, finding)
+    check = evidence_svc.check_finding(conn, stored["findingId"],
+                                       inventory=[{"host": "localhost", "port": 3001}])
+    assert check["passed"], check
+    assert "s3cret" not in Path(result["rawFilePath"]).read_text(encoding="utf-8")

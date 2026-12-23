@@ -5,9 +5,8 @@ dicts matching FindingIn from features/findings/schemas.py.
 
 Severity mapping from ZAP riskcode (0=informational, 1=low, 2=medium, 3=high)
 to Warrant severity (info/low/medium/high). Confidence 4=confirmed.
-Evidence excerpt is the ZAP 'evidence' field (verbatim from response).
-If evidence is empty the excerpt falls back to the alert name so rule 1 of the
-evidence checker does not hard-fail — the runner logs a warning in that case.
+Evidence is the request line, the response headers and the matched text (see
+proof.py). A recording without them quotes the match, else the alert name.
 """
 
 import json
@@ -50,6 +49,20 @@ def _normalize_api_alert(alert: Dict[str, Any]) -> Dict[str, Any]:
     if "alertRef" not in a and a.get("pluginId"):
         a["alertRef"] = str(a["pluginId"])
     return a
+
+
+def _quotes(alert: Dict[str, Any], matched: str, fallback: str) -> List[str]:
+    """What to quote: the request, the response head, and the matched text.
+
+    A missing header has no matched text, so the response itself is the proof.
+    Older recordings have neither, and quote the match or the alert name.
+    """
+    request = str(alert.get("requestLine") or "")[:1000]
+    response = str(alert.get("responseHeader") or "")[:1000]
+    quotes = [text for text in (request, response) if text]
+    if matched and matched[:1000] not in response:
+        quotes.append(matched[:1000])
+    return quotes or [fallback[:1000]]
 
 
 def parse_zap_alerts(
@@ -144,10 +157,10 @@ def parse_zap_alerts(
                 "tool": "zap",
                 "runId": run_id,
                 "rawRef": raw_ref,
-                "excerpt": excerpt,
+                "excerpt": quote,
                 "capturedAt": "",  # filled by runner
                 "sha256": sha256,
-            }],
+            } for quote in _quotes(alert, evidence_text, excerpt)],
             "cwe": cwe_list,
             "cve": [],
             "status": "suspected",

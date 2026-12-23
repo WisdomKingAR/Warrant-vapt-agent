@@ -122,3 +122,7 @@ Fixtures from the organizer lab may be confidential. Keep them out of git until 
 ## 9. Not implemented
 
 All adapters, parsers and fixtures are unbuilt. The integration matrix in the README must be updated last and must match what is demonstrated.
+
+## ZAP evidence, added 23 Dec 2026
+
+Each ZAP finding quotes the request line, the response headers and any matched text of the alert it was built from. The adapter reads them from ZAP's message view, replaces cookie and authorization values, and stores them in the raw alert file, where the evidence checker looks for each excerpt.
