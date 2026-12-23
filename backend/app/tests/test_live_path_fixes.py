@@ -122,7 +122,7 @@ def test_nmap_arguments():
     from app.features.adapters.nmap.profiles import build_args
     from app.features.adapters.nmap.runner import _ports_argument
 
-    assert build_args("nmapServiceDetect", "3001") == ["-sV", "-p", "3001", "-oX"]
+    assert build_args("nmapServiceDetect", "3001") == ["-sT", "-sV", "-Pn", "-p", "3001", "-oX"]
     assert build_args("nmapDiscovery", None) == ["-sT", "-Pn", "-F", "-oX"]
     assert build_args("nmapDiscovery", "80,443") == ["-sT", "-Pn", "-p", "80,443", "-oX"]
     assert _ports_argument({"ports": "80, 443"}, None) == "80,443"
@@ -364,3 +364,56 @@ def test_error_replies_carry_cors_headers():
     finally:
         main._LIMITS_BY_PREFIX["/api/integrations"] = 120
         main.app.router.routes.pop()
+
+
+def test_zap_that_cannot_reach_the_target_fails_instead_of_reporting_nothing(tmp_path, monkeypatch):
+    from app.features.adapters.zap.runner import run_zap_scan
+
+    class Unreachable(_FakeZapClient):
+        def get(self, path, params=None):
+            if path.endswith("/accessUrl/"):
+                raise httpx.HTTPStatusError(
+                    "500", request=httpx.Request("GET", "http://x"), response=httpx.Response(500))
+            return super().get(path, params)
+
+    monkeypatch.setenv("ZAP_BASE_URL", "http://localhost:8090")
+    monkeypatch.setenv("RUN_OUTPUT_DIR", str(tmp_path))
+    monkeypatch.setattr(httpx, "Client", Unreachable)
+    result = run_zap_scan({"actionId": "A-4", "runId": "R-4", "tool": "zap", "mode": "LIVE",
+                           "target": "localhost:3001", "profile": "zapBaseline"})
+    assert result["status"] == "failed"
+    assert "could not reach" in result["error"]
+
+
+def test_real_zap_alerts_become_one_finding_per_rule():
+    """Captured 23 Dec 2026 from the project's own Juice Shop, then trimmed."""
+    from app.features.adapters.zap.parser import parse_zap_alerts
+
+    raw = (Path(__file__).resolve().parents[3] / "fixtures" / "zap_real_juiceshop.json").read_text(
+        encoding="utf-8")
+    findings = parse_zap_alerts(raw, "R-5", "ref", "s")
+
+    keys = [(f["sources"][0]["ruleId"], f["title"].split(" (")[0]) for f in findings]
+    assert len(keys) == len(set(keys)) and len(findings) < len(json.loads(raw))
+    repeated = next(f for f in findings if " pages)" in f["title"])
+    assert "Pages: http://localhost:3001" in repeated["description"]
+
+
+def test_zap_cweid_minus_one_means_no_cwe():
+    from app.features.adapters.zap.parser import parse_zap_alerts
+
+    alert = dict(_FakeZapClient.ALERT, cweid="-1")
+    assert parse_zap_alerts(json.dumps([alert]), "R-6", "ref", "s")[0]["cwe"] == []
+
+
+def test_nmap_port_table_guess_is_not_reported_as_the_service():
+    from app.features.adapters.nmap.parser import parse_nmap_xml
+
+    xml = ('<nmaprun><host><status state="up"/><address addr="127.0.0.1" addrtype="ipv4"/><ports>'
+           '<port protocol="tcp" portid="3001"><state state="open"/>'
+           '<service name="nessus" method="table" servicefp="%r(GetRequest,&quot;HTTP/1\\.1\\x20200&quot;)"/></port>'
+           '<port protocol="tcp" portid="5000"><state state="open"/>'
+           '<service name="upnp" method="table"/></port></ports></host></nmaprun>')
+    seen = [f["observation"] for f in parse_nmap_xml(xml, "R-7", "ref", "s")]
+    assert seen == ["port 3001/tcp open service http",
+                    "port 5000/tcp open service upnp (guessed from port number)"]

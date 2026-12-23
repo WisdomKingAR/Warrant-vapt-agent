@@ -80,6 +80,7 @@ def parse_zap_alerts(
         raise ValueError("ZAP JSON must be a list of alert objects")
 
     findings = []
+    pages: Dict[tuple, list] = {}  # one finding per rule, ZAP lists it per page
     for alert in alerts:
         if not isinstance(alert, dict):
             continue
@@ -95,7 +96,8 @@ def parse_zap_alerts(
             confidence = 0
 
         cwe_raw = alert.get("cweid", "")
-        cwe_list = [f"CWE-{cwe_raw}"] if cwe_raw and cwe_raw not in ("0", "", None) else []
+        # ZAP writes -1 or 0 when a rule has no CWE.
+        cwe_list = [f"CWE-{cwe_raw}"] if str(cwe_raw).isdigit() and int(cwe_raw) > 0 else []
 
         uri = alert.get("uri", "")
         param = alert.get("param", "")
@@ -118,6 +120,12 @@ def parse_zap_alerts(
         if param:
             asset["parameter"] = param
         excerpt = excerpt[:1000]  # schema cap. A prefix is still verbatim raw output.
+
+        key = (alert.get("alertRef"), alert.get("name") or alert.get("alert"), host, port)
+        if key in pages:
+            pages[key].append(uri)
+            continue
+        pages[key] = [uri]
 
         finding: Dict[str, Any] = {
             "runId": run_id,
@@ -145,6 +153,13 @@ def parse_zap_alerts(
             "status": "suspected",
         }
         findings.append(finding)
+
+    for finding, uris in zip(findings, pages.values()):
+        uris = list(dict.fromkeys(uris))
+        if len(uris) > 1:
+            finding["title"] = f"{finding['title'][:170]} ({len(uris)} pages)"
+            listed = ", ".join(uris[:10])[:700]
+            finding["description"] = f"{finding['description'][:1200]} Pages: {listed}"
 
     return findings
 

@@ -67,6 +67,10 @@ def parse_nmap_xml(xml_content: str, run_id: str, raw_ref: str, sha256: str,
             service_name = svc.get("name", "unknown") if svc is not None else "unknown"
             product = svc.get("product", "") if svc is not None else ""
             version = svc.get("version", "") if svc is not None else ""
+            # method="table" means Nmap only looked the port number up.
+            if svc is not None and svc.get("method") == "table" and service_name != "unknown":
+                answered_http = "HTTP/1" in svc.get("servicefp", "").replace("\\", "")
+                service_name = "http" if answered_http else f"{service_name} (guessed from port number)"
 
             banner = _build_banner(host_addr, port_num, protocol, service_name, product, version)
             evidence_excerpt = _raw_port_excerpt(xml_content, host_addr, port_num) or banner

@@ -1,0 +1,89 @@
+[
+ {
+  "host": "localhost",
+  "ip": "127.0.0.1",
+  "port": "3001",
+  "banner": "",
+  "vulnerabilities": [
+   {
+    "id": "999986",
+    "method": "GET",
+    "url": "/",
+    "msg": "Retrieved access-control-allow-origin header: *."
+   },
+   {
+    "id": "999978",
+    "references": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options",
+    "method": "GET",
+    "url": "/",
+    "msg": "/:X-Frame-Options header is deprecated and was replaced with the Content-Security-Policy HTTP header with the frame-ancestors directive instead."
+   },
+   {
+    "id": "999100",
+    "method": "GET",
+    "url": "/",
+    "msg": "Uncommon header(s) 'x-recruiting' found, with contents: /#/jobs."
+   },
+   {
+    "id": "999997",
+    "references": "https://portswigger.net/kb/issues/00600600_robots-txt-file",
+    "method": "GET",
+    "url": "/ftp/",
+    "msg": "/robots.txt: Entry '/ftp/' is returned a non-forbidden or redirect HTTP code (200)."
+   },
+   {
+    "id": "999996",
+    "references": "https://developer.mozilla.org/en-US/docs/Glossary/Robots.txt",
+    "method": "GET",
+    "url": "/robots.txt",
+    "msg": "contains 1 entry which should be manually viewed."
+   },
+   {
+    "id": "740001",
+    "references": "https://cwe.mitre.org/data/definitions/530.html",
+    "method": "HEAD",
+    "url": "/localhost.war",
+    "msg": "Potentially interesting backup/cert file found. ."
+   },
+   {
+    "id": "740001",
+    "references": "https://cwe.mitre.org/data/definitions/530.html",
+    "method": "HEAD",
+    "url": "/127.0.0.1.tar",
+    "msg": "Potentially interesting backup/cert file found. ."
+   },
+   {
+    "id": "740001",
+    "references": "https://cwe.mitre.org/data/definitions/530.html",
+    "method": "HEAD",
+    "url": "/archive.tar.lzma",
+    "msg": "Potentially interesting backup/cert file found. ."
+   },
+   {
+    "id": "013587",
+    "references": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy",
+    "method": "GET",
+    "url": "/",
+    "msg": "Suggested security header missing: referrer-policy."
+   },
+   {
+    "id": "001675",
+    "method": "GET",
+    "url": "/ftp/",
+    "msg": "This might be interesting."
+   },
+   {
+    "id": "001811",
+    "method": "GET",
+    "url": "/public/",
+    "msg": "This might be interesting."
+   },
+   {
+    "id": "002739",
+    "method": "GET",
+    "url": "/.htpasswd",
+    "msg": "Contains authorization information."
+   }
+  ]
+ }
+]

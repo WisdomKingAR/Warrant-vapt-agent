@@ -3,6 +3,9 @@ services:
   zap:
     image: ghcr.io/zaproxy/zaproxy:stable@sha256:030d3df57735dacbb83464854758e674dd9ad01d79d12a129a8e58b1fd384238
     network_mode: "host"
+    environment:
+      # Without this ZAP cannot reach localhost targets on Docker Desktop.
+      JAVA_TOOL_OPTIONS: "-Djava.net.preferIPv4Stack=true"
     command: zap.sh -daemon -host 0.0.0.0 -port 8090 -config api.key=${ZAP_API_KEY:-changeme}
     volumes:
       - zap_home:/zap/.ZAP

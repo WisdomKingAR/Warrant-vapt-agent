@@ -164,3 +164,20 @@ def test_api_delegates_to_runner(tmp_path):
     assert result["status"] == "done"
     assert len(result["findings"]) == 3
 
+
+
+def test_parser_reads_the_real_nikto_2_5_report():
+    """Captured 23 Dec 2026 from the project's own Juice Shop, then trimmed."""
+    from app.features.adapters.nikto.parser import parse_nikto_output
+
+    raw = (_FIXTURES / "nikto_real_juiceshop.json").read_text(encoding="utf-8")
+    findings = parse_nikto_output(raw, run_id="R010", raw_ref="ref", sha256="s",
+                                  target_host="http://localhost:3001")
+
+    rules = [f["sources"][0]["ruleId"] for f in findings]
+    assert len(rules) == len(set(rules)), "one finding per Nikto rule"
+    backup = next(f for f in findings if f["sources"][0]["ruleId"] == "740001")
+    assert "3 paths" in backup["title"]
+    assert backup["asset"]["host"] == "localhost" and backup["asset"]["port"] == 3001
+    assert backup["asset"]["url"].startswith("http://localhost:3001/")
+    assert all(f["title"] and f["observation"] in raw for f in findings)

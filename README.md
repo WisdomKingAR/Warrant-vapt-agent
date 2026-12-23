@@ -106,7 +106,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Last measured on 17 Dec 2026: 265 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. LIVE scanner and model calls were not exercised in that pass.
+Last measured on 17 Dec 2026: 270 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. LIVE scanner and model calls were not exercised in that pass.
 
 ---
 

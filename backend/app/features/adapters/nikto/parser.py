@@ -1,7 +1,10 @@
 """Nikto JSON output parser, docs/12 step A3.
 
-Converts Nikto JSON output (list of finding objects) into finding-shaped dicts
-matching FindingIn from features/findings/schemas.py.
+Converts Nikto JSON output into finding-shaped dicts matching FindingIn from features/findings/schemas.py.
+
+Nikto 2.5 writes one object per host with a "vulnerabilities" list. Hits of the
+same rule are merged into one finding, because a single page app answers 200 to
+every guessed file name. The flat list shape is the recorded demo fixture.
 
 Nikto has no per-finding severity, so all findings default to info per docs/05 section 3.
 Excerpt is the description field (verbatim from nikto output) so evidence rule 1 can match.
@@ -13,6 +16,8 @@ Fallback: if the top-level JSON parse fails, the parser reads text lines matchin
 import json
 import re
 from typing import Any, Dict, List
+
+from app.shared.targets import parse_target, web_url
 
 
 def parse_nikto_output(
@@ -47,6 +52,9 @@ def _parse_json(raw: str, run_id: str, raw_ref: str, sha256: str,
     data = json.loads(raw)
     if not isinstance(data, list):
         raise KeyError("not a list")
+
+    if data and isinstance(data[0], dict) and "vulnerabilities" in data[0]:
+        return _parse_report(data, run_id, raw_ref, sha256, target_host, mode)
 
     findings = []
     for item in data:
@@ -84,6 +92,46 @@ def _parse_json(raw: str, run_id: str, raw_ref: str, sha256: str,
         }
         findings.append(finding)
 
+    return findings
+
+
+def _parse_report(data: list, run_id: str, raw_ref: str, sha256: str,
+                  target: str, mode: str) -> List[Dict[str, Any]]:
+    findings = []
+    base = web_url(target).rstrip("/") if target else ""
+    scheme = parse_target(base).scheme if base else None
+    for host in data:
+        name = str(host.get("host", ""))
+        port = int(host["port"]) if str(host.get("port", "")).isdigit() else None
+        root = base or f"{scheme or 'http'}://{name}:{port}"
+        rules: Dict[str, list] = {}
+        for hit in host.get("vulnerabilities", []):
+            rules.setdefault(str(hit.get("id", "")), []).append(hit)
+        for rule, hits in rules.items():
+            message = hits[0].get("msg", "") or f"Nikto rule {rule}"
+            paths = list(dict.fromkeys(hit.get("url", "") for hit in hits))
+            title = _shorten(message)
+            description = message
+            if len(paths) > 1:
+                title = f"{_shorten(message, 90)} ({len(paths)} paths)"
+                description = f"{message} Paths: {', '.join(paths[:10])}"
+                if len(paths) > 10:
+                    description += f" and {len(paths) - 10} more"
+            findings.append({
+                "runId": run_id,
+                "title": title,
+                "description": description,
+                "asset": {"host": name, "port": port, "url": root + paths[0]},
+                "sources": [{"tool": "nikto", "ruleId": rule, "mode": mode,
+                             "toolSeverity": "info"}],
+                "severity": "info",
+                "observation": message,
+                "evidence": [{"tool": "nikto", "runId": run_id, "rawRef": raw_ref,
+                              "excerpt": message, "capturedAt": "", "sha256": sha256}],
+                "cwe": [],
+                "cve": [],
+                "status": "suspected",
+            })
     return findings
 
 
