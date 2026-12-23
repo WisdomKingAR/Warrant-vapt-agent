@@ -100,6 +100,5 @@ def _finish_held(conn: sqlite3.Connection, run_id: str, scope_id: str, action: s
                 target=action["target"], profile=action["profile"],
                 parameters=parameters, gate=gate, adapters=adapters, sink=sink,
             )
-            if result["status"] == "done":
-                store_adapter_findings(conn, run_id, scope_id,
-                                       result.get("findings") or [], sink)
+            if result.get("findings"):
+                store_adapter_findings(conn, run_id, scope_id, result["findings"], sink)

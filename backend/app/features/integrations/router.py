@@ -18,13 +18,15 @@ MATRIX = [
     {"tool": "Nmap",        "status": "implemented", "mode": "LIVE/REPLAY", "notes": "Service detection run live on Juice Shop, 23 Dec 2026. Discovery profile not run live"},
     {"tool": "OWASP ZAP",   "status": "implemented", "mode": "LIVE/REPLAY", "notes": "Passive check and approved active scan run live on Juice Shop, 23 Dec 2026"},
     {"tool": "Nikto",       "status": "implemented", "mode": "LIVE/REPLAY", "notes": "Run live on Juice Shop, 23 Dec 2026. Juice Shop crashed once mid scan, so results may be incomplete"},
+    {"tool": "WhatWeb",     "status": "implemented", "mode": "LIVE", "notes": "Debian package in a local image"},
+    {"tool": "testssl.sh",  "status": "implemented", "mode": "LIVE", "notes": "HTTPS services only, without vulnerability probes"},
+    {"tool": "Nuclei",      "status": "partial", "mode": "LIVE", "notes": "Held for approval. Live lab run not verified"},
     {"tool": "Greenbone / OpenVAS", "status": "implemented", "mode": "IMPORT", "notes": "XML parser and scope-checked ingestion fixture-tested"},
     {"tool": "Nessus",      "status": "implemented", "mode": "IMPORT", "notes": "XML parser and scope-checked ingestion fixture-tested"},
     {"tool": "Burp Suite",  "status": "implemented", "mode": "IMPORT", "notes": "XML parser and scope-checked ingestion fixture-tested"},
     {"tool": "NVD CVE enrichment", "status": "implemented", "mode": "REPLAY/LIVE", "notes": "Fixture cache tested; live lookup not exercised"},
     {"tool": "Prompt injection gateway", "status": "tested", "mode": "REPLAY", "notes": "Taint and blocking tests pass; live lab demonstration not run"},
     {"tool": "Metasploit",  "status": "unsupported", "mode": "none",   "notes": "Heavy image, some modules unsafe"},
-    {"tool": "Nuclei",      "status": "planned",     "mode": "LIVE",   "notes": "Adapter not implemented"},
 ]
 
 
@@ -65,7 +67,7 @@ def get_readiness() -> dict:
     tools = {"nmap": {"found": docker}, "nikto": {"found": docker}, "zap": zap}
     blockers = []
     if not docker:
-        blockers.append("Docker is not running, so Nmap and Nikto cannot start. Open Docker Desktop.")
+        blockers.append("Docker is not running, so the scanners in Docker cannot start. Open Docker Desktop.")
     if not zap["reachable"]:
         blockers.append(zap.get("problem", "ZAP is not reachable."))
     return {

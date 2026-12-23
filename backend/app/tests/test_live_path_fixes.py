@@ -243,10 +243,14 @@ def test_every_gateway_profile_exists_in_its_adapter():
     approved active scan failed with 'unknown profile'."""
     from app.features.adapters.nikto.profiles import PROFILES as nikto_profiles
     from app.features.adapters.nmap.profiles import PROFILES as nmap_profiles
+    from app.features.adapters.nuclei.profiles import PROFILES as nuclei_profiles
+    from app.features.adapters.testssl.profiles import PROFILES as testssl_profiles
+    from app.features.adapters.whatweb.profiles import PROFILES as whatweb_profiles
     from app.features.adapters.zap.profiles import PROFILES as zap_profiles
     from app.features.gateway.service import PROFILES as gate_profiles
 
-    adapter_profiles = {"nmap": nmap_profiles, "zap": zap_profiles, "nikto": nikto_profiles}
+    adapter_profiles = {"nmap": nmap_profiles, "zap": zap_profiles, "nikto": nikto_profiles,
+                        "whatweb": whatweb_profiles, "testssl": testssl_profiles, "nuclei": nuclei_profiles}
     for tool, names in gate_profiles.items():
         for name in names:
             assert name in adapter_profiles[tool], f"{tool} adapter lacks profile {name}"

@@ -1,8 +1,8 @@
 """The scan order, as fixed rules. Same input gives the same plan.
 
 1. Nmap service detection on each host in scope.
-2. For each web service: ZAP passive check, then Nikto.
-3. ZAP active scan on each web service. The gate holds it for the analyst.
+2. For each web service: WhatWeb, ZAP passive check, Nikto, and testssl.sh on HTTPS.
+3. ZAP active scan, then Nuclei, on each web service. The gate holds both.
 
 A typed URL or port names the web service and nothing else on that host is
 widened to. A bare host gets web checks on the web ports Nmap found. Anything
@@ -52,14 +52,22 @@ def _steps(state: PlannerInput, hosts: List[str]):
                f"Find the open ports and what answers on them at {target}.", "")
     services = _web_services(state, hosts)
     for url, seen in services:
+        yield ("whatweb", "whatwebIdentify", url,
+               f"Identify what {url} is built with.", seen)
         yield ("zap", "zapBaseline", url,
                f"{url} is a web service. Read its pages without sending attacks.", seen)
         yield ("nikto", "niktoDefault", url,
                f"Check {url} for known files and server settings.", seen)
+        if url.startswith("https"):
+            yield ("testssl", "testsslCheck", url,
+                   f"{url} uses HTTPS. Check its protocols and certificate.", seen)
     for url, seen in services:
         yield ("zap", "zapActiveScan", url,
                f"The safe checks of {url} are done. An active scan sends test attacks, "
                "so it needs your approval.", seen)
+        yield ("nuclei", "nucleiScan", url,
+               f"Run known problem checks against {url}. They send probing requests, "
+               "so they need your approval.", seen)
 
 
 def next_step(state: PlannerInput) -> Proposal:

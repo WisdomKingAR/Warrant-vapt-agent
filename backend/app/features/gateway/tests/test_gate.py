@@ -39,6 +39,9 @@ def test_profile_table_matches_docs_05_section_2():
         "nmap": {"nmapDiscovery": "passive", "nmapServiceDetect": "passive"},
         "zap": {"zapBaseline": "passive", "zapActiveScan": "active"},
         "nikto": {"niktoDefault": "passive"},
+        "whatweb": {"whatwebIdentify": "passive"},
+        "testssl": {"testsslCheck": "passive"},
+        "nuclei": {"nucleiScan": "active"},
     }
 
 

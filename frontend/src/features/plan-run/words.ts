@@ -17,6 +17,9 @@ const PROFILES: Record<string, string> = {
   zapBaseline: "Passive web check with ZAP",
   zapActiveScan: "Active web scan with ZAP",
   niktoDefault: "Web server check with Nikto",
+  whatwebIdentify: "Identify technologies with WhatWeb",
+  testsslCheck: "Check HTTPS with testssl.sh",
+  nucleiScan: "Known problem checks with Nuclei",
 };
 
 const BLOCK_REASONS: Record<string, string> = {

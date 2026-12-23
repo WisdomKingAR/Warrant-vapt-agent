@@ -4,12 +4,12 @@ The excerpts are stored in the raw alert file, so the evidence checker can find
 them there. Credentials are replaced before anything is written.
 """
 
-import re
 from typing import Any, Dict, List
 from urllib.parse import urlsplit
 
+from app.shared.redact_headers import redact_headers
+
 MAX_MESSAGES = 100
-_SECRET_HEADER = re.compile(r"(?im)^(set-cookie|authorization|cookie|x-api-key)(\s*:\s*)[^\r\n]+")
 
 
 def attach_messages(client, alerts: List[Dict[str, Any]]) -> None:
@@ -33,6 +33,6 @@ def attach_messages(client, alerts: List[Dict[str, Any]]) -> None:
             message = reply.json()["message"]
             # The request line only. The rest of the request is ZAP's own headers.
             alert["requestLine"] = message["requestHeader"].split("\r\n", 1)[0]
-            alert["responseHeader"] = _SECRET_HEADER.sub(r"\1\2[redacted]", message["responseHeader"]).strip()
+            alert["responseHeader"] = redact_headers(message["responseHeader"]).strip()
         except Exception:  # noqa: BLE001 - evidence detail must not lose the finding
             continue

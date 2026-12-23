@@ -8,10 +8,16 @@ from typing import Callable, Dict
 
 from app.features.adapters.nikto.api import run_nikto
 from app.features.adapters.nmap.api import run_nmap
+from app.features.adapters.nuclei.api import run_nuclei
+from app.features.adapters.testssl.api import run_testssl
+from app.features.adapters.whatweb.api import run_whatweb
 from app.features.adapters.zap.api import run_zap
 
 ADAPTERS: Dict[str, Callable] = {
     "nmap": run_nmap,
     "zap": run_zap,
     "nikto": run_nikto,
+    "whatweb": run_whatweb,
+    "testssl": run_testssl,
+    "nuclei": run_nuclei,
 }

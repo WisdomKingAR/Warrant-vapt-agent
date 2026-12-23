@@ -11,6 +11,9 @@ const TOOLS = [
   { id: "nmap", name: "Nmap", help: "Finds open ports and the services behind them." },
   { id: "zap", name: "ZAP", help: "Looks for common weaknesses in websites." },
   { id: "nikto", name: "Nikto", help: "Checks a web server for known problems." },
+  { id: "whatweb", name: "WhatWeb", help: "Names the software a website is built with." },
+  { id: "testssl", name: "testssl.sh", help: "Checks HTTPS settings and certificates. Only runs on https addresses." },
+  { id: "nuclei", name: "Nuclei", help: "Tries thousands of known problem checks. Asks you first." },
 ];
 const JUICE_SHOP = "http://localhost:3001";
 

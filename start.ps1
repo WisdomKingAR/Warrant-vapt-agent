@@ -34,10 +34,10 @@ if (-not $NoDocker) {
     $compose = @('compose')
     $envFile = Join-Path $backend '.env'
     if (Test-Path $envFile) { $compose += '--env-file', $envFile }
-    $compose += '-f', (Join-Path $PSScriptRoot 'lab\docker-compose.yml'), 'up', '-d', 'zap', 'juice-shop'
+    $compose += '-f', (Join-Path $PSScriptRoot 'lab\docker-compose.yml'), 'up', '-d', 'zap', 'juice-shop', 'lab-https'
     docker @compose
     if ($LASTEXITCODE -ne 0) { Write-Host 'The lab containers did not start. See the messages above.'; exit 1 }
-    Write-Host 'ZAP and Juice Shop are starting. ZAP can take a minute or two to answer.'
+    Write-Host 'ZAP, Juice Shop and its HTTPS copy (https://localhost:3443) are starting. ZAP can take a minute or two to answer.'
 }
 
 # Stops a process we started and everything it spawned, by process id.

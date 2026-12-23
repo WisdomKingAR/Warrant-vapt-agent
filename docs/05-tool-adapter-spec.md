@@ -126,3 +126,13 @@ All adapters, parsers and fixtures are unbuilt. The integration matrix in the RE
 ## ZAP evidence, added 23 Dec 2026
 
 Each ZAP finding quotes the request line, the response headers and any matched text of the alert it was built from. The adapter reads them from ZAP's message view, replaces cookie and authorization values, and stores them in the raw alert file, where the evidence checker looks for each excerpt.
+
+## WhatWeb, testssl.sh and Nuclei, added 23 Dec 2026
+
+| Profile | Class | What it runs |
+|---|---|---|
+| whatwebIdentify | passive | Aggression level 1, JSON log |
+| testsslCheck | passive | Protocols, certificate and headers on HTTPS only. No vulnerability probes |
+| nucleiScan | active, held | Templates tagged dos, intrusive, fuzz or bruteforce are left out, as are dns, file, headless and code types. No out of band server. 100 requests a second, 900 second limit |
+
+None of the three has a recorded result, so REPLAY fails with a plain message. Cookie and authorization values are removed from Nuclei output before it is saved. A scan stopped at its limit keeps the findings written so far and is marked timedOut.

@@ -14,7 +14,7 @@ from app.features.llm.api import call_llm
 from app.shared.targets import parse_target
 
 MAX_REPORT_FINDINGS = 30
-TOOLS = ("nmap", "zap", "nikto")
+TOOLS = ("nmap", "zap", "nikto", "whatweb", "testssl", "nuclei")
 LAB_ALIASES = {"juice shop": "http://localhost:3001"}
 _CVE = re.compile(r"CVE-\d{4}-\d{4,}", re.IGNORECASE)
 _RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
@@ -35,7 +35,7 @@ _EXPLAIN_SYSTEM = (
 _CHAT_SYSTEM = (
     "Read a request to scan something. Return JSON with keys: targets (list of hosts, IP "
     "addresses or URLs exactly as written in the request; use http://localhost:3001 for "
-    "Juice Shop) and tools (subset of nmap, zap, nikto that the request asks for, or empty). "
+    "Juice Shop) and tools (subset of nmap, zap, nikto, whatweb, testssl, nuclei that the request asks for, or empty). "
     "Never add a target the request does not name. Return only JSON."
 )
 

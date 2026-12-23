@@ -189,10 +189,11 @@ def run_loop(
             conn.commit()
             return "awaitingApproval"
 
+        # A scan stopped at its time limit still keeps what it had found.
+        if result.get("findings"):
+            store_adapter_findings(conn, run_id, scope_id, result["findings"], sink)
         if result["status"] == "done":
             consecutive_errors = 0
-            store_adapter_findings(conn, run_id, scope_id,
-                                   result.get("findings") or [], sink)
         elif result["status"] in ("failed", "timedOut"):
             consecutive_errors += 1
             last_error = (f"{action.get('tool')} {action.get('profile')} {result['status']}: "

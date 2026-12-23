@@ -44,7 +44,7 @@ SQLite (single file, no external DB)
 ### Prerequisites
 
 - Windows with PowerShell, Python 3.11 and Node.js 20+
-- Docker Desktop for LIVE runs. Nmap, OWASP ZAP and Nikto run from containers, nothing to install
+- Docker Desktop for LIVE runs. Nmap, OWASP ZAP, Nikto, WhatWeb, testssl.sh and Nuclei run from containers, nothing to install
 
 ### First time setup
 
@@ -63,7 +63,9 @@ cd ..
 .\start.ps1
 ```
 
-This starts ZAP and Juice Shop in Docker, then both servers, and opens `http://localhost:3000`. Without Docker use `.\start.ps1 -NoDocker`, which is enough for the demo. The human approval token is printed in the same window. Press Ctrl+C to stop.
+Before the first Nuclei scan, download its templates once with `docker compose -f lab/docker-compose.yml run --rm nuclei -update-templates`.
+
+This starts ZAP, Juice Shop and an HTTPS copy of it on `https://localhost:3443` in Docker, then both servers, and opens `http://localhost:3000`. Without Docker use `.\start.ps1 -NoDocker`, which is enough for the demo. The human approval token is printed in the same window. Press Ctrl+C to stop.
 
 ### Try the demo
 
@@ -82,7 +84,7 @@ A full annotated checklist lives in `backend/.env.example`. Copy it to `backend/
 | Variable | Default | Description |
 |---|---|---|
 | `DB_PATH` | `warrant.db` | SQLite database path |
-| `RUN_OUTPUT_DIR` | `/tmp/warrant_runs` | Raw nmap and nikto output; set a Windows path explicitly |
+| `RUN_OUTPUT_DIR` | `/tmp/warrant_runs` | Raw scanner output; set a Windows path explicitly |
 | `LLM_MODE` | `REPLAY` | `LIVE` or `REPLAY` |
 | `LLM_CACHE_DIR` | `fixtures/llm_cache` | REPLAY cache directory |
 | `GEMINI_API_KEY` | — | Required for LLM_MODE=LIVE with Gemini |
@@ -106,7 +108,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Last measured on 23 Dec 2026: 275 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. The same day, a full scan (Nmap, ZAP passive, Nikto, then the approved ZAP active scan) ran from the app against Juice Shop through to the report, and the four model features answered from Gemini on made up data.
+Last measured on 23 Dec 2026: 288 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. The same day, a full scan (Nmap, ZAP passive, Nikto, then the approved ZAP active scan) ran from the app against Juice Shop through to the report, and the four model features answered from Gemini on made up data. WhatWeb and testssl.sh were later run through their adapters on the lab. Nuclei has not scanned anything yet.
 
 ---
 
@@ -139,6 +141,9 @@ Last measured on 23 Dec 2026: 275 passed, 1 skipped (the optional real nmap test
 | Nmap adapter (REPLAY fixtures) | implemented |
 | ZAP adapter (REPLAY fixtures) | implemented |
 | Nikto adapter (REPLAY fixtures) | implemented |
+| WhatWeb adapter | implemented, LIVE only |
+| testssl.sh adapter (protocols, certificate, headers) | implemented, LIVE only |
+| Nuclei adapter (held for approval) | partial, live lab run not verified |
 | Evidence checker (8 deterministic rules) | implemented |
 | Findings storage, dedupe, risk priority | implemented |
 | Reports (HTML, 6 sections; PDF where host libraries support it) | implemented |
