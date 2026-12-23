@@ -3,6 +3,7 @@
 Docs reference: docs/12 step A2.
 """
 
+from app.features.adapters.zap.control import stop_zap
 from app.features.adapters.zap.runner import run_zap_scan
 
 

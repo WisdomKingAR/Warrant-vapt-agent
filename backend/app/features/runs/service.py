@@ -33,6 +33,9 @@ class EventSink:
         raise NotImplementedError
 
 
+_STOPPED = "The run was stopped, so this step did not finish."
+
+
 def create_run(conn: sqlite3.Connection, *, scopeId: str, request: str,
                mode: str, sink: Optional[EventSink] = None) -> dict:
     """Insert the run row and emit runStarted."""
@@ -193,12 +196,18 @@ def run_adapter(
         sink.emit({"type": "actionStarted", "step": step, "tool": tool,
                    "profile": profile, "mode": run_mode})
 
-    with TargetWatch(target if run_mode == "LIVE" else "") as watched:
-        result = adapter({
-            "actionId": action_id, "runId": runId, "tool": tool, "target": target,
-            "profile": profile, "parameters": parameters, "mode": run_mode,
-        })
-    coverage = watched.note()
+    coverage = None
+    if _stopped(conn, runId):  # Stop was pressed while this step was being prepared
+        result = {"status": "failed", "error": _STOPPED, "findings": []}
+    else:
+        with TargetWatch(target if run_mode == "LIVE" else "") as watched:
+            result = adapter({
+                "actionId": action_id, "runId": runId, "tool": tool, "target": target,
+                "profile": profile, "parameters": parameters, "mode": run_mode,
+            })
+        coverage = watched.note()
+        if _stopped(conn, runId):  # its scanner was ended, so this is not a full result
+            result = {**result, "status": "failed", "error": _STOPPED}
     if result.get("status") == "done":
         gate.observe_tool_output(result.get("findings") or [])
         raw_file = result.get("rawFilePath")
@@ -245,6 +254,11 @@ def run_adapter(
             "error": error if status != "done" else None,
             "findings": result.get("findings") or [],
             "mode": result.get("mode")}
+
+
+def _stopped(conn: sqlite3.Connection, run_id: str) -> bool:
+    row = conn.execute("SELECT status, stopReason FROM runs WHERE runId = ?", (run_id,)).fetchone()
+    return bool(row) and row["status"] == "stopped"
 
 
 def _raw_count(conn: sqlite3.Connection) -> int:

@@ -44,3 +44,17 @@ def run_tool(service: str, args: List[str], *, name: str, timeout: int,
         # Killing the Docker client leaves the container scanning. Remove it.
         subprocess.run([docker, "rm", "-f", name], capture_output=True, timeout=60)
         raise
+
+
+def stop_containers(run_id: str) -> None:
+    """Remove every scanner container of one run. run_tool names them warrant-RUN-ACTION."""
+    docker = _docker()
+    if not docker:
+        return
+    try:
+        found = subprocess.run([docker, "ps", "-aq", "--filter", f"name=^warrant-{run_id}-"],
+                               capture_output=True, timeout=30).stdout.decode().split()
+        if found:
+            subprocess.run([docker, "rm", "-f", *found], capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        pass  # the run is still marked stopped, and each tool keeps its own time limit

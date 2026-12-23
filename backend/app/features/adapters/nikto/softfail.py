@@ -30,13 +30,16 @@ def catchall_check(base_url: str) -> Optional[Callable[[str], bool]]:
     seen: dict = {}
 
     def is_catchall(path: str) -> bool:
+        # The path comes from scan output. Without a leading slash it could name another host.
+        if not path.startswith("/"):
+            return False
         if path not in seen:
             if len(seen) >= _MAX_CHECKS:
                 return False
             try:
                 answer = client.get(base + path)
                 seen[path] = answer.status_code == 200 and answer.content == made_up.content
-            except httpx.HTTPError:
+            except (httpx.HTTPError, httpx.InvalidURL):
                 seen[path] = False  # not proven false, so keep the finding
         return seen[path]
 

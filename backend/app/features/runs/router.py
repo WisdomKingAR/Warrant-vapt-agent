@@ -16,7 +16,7 @@ import logging
 
 from app.features.audit.api import record_entry
 from app.features.planner.api import list_steps
-from app.features.runs.adapters import ADAPTERS, TIMEOUTS
+from app.features.runs.adapters import ADAPTERS, TIMEOUTS, stop_scanners
 from app.features.runs.loop import build_run_state
 from app.features.runs.resume import ResumeError, resume_run
 from app.features.runs.service import create_run, execute_action, stop_run
@@ -95,6 +95,7 @@ async def stop(run_id: str, body: StopRunRequest) -> dict:
         result = stop_run(conn, run_id, reason=body.reason)
     finally:
         conn.close()
+    await run_in_threadpool(stop_scanners, run_id)
     return result
 
 
@@ -190,7 +191,7 @@ async def get_run(run_id: str) -> dict:
         state = build_run_state(conn, run_id, row["scopeId"])
         run_dict["plannedSteps"] = [
             {"tool": tool, "profile": profile, "target": target, "limitSeconds": TIMEOUTS.get(tool)}
-            for tool, profile, target in list_steps(state)]
+            for tool, profile, target in list_steps(state)] if row["mode"] != "IMPORT" else []
     finally:
         conn.close()
     return run_dict

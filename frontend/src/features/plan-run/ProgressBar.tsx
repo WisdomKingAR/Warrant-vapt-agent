@@ -29,7 +29,7 @@ export function ProgressBar({ run }: { run: Run }) {
     return () => window.clearInterval(timer);
   }, [running]);
 
-  if (!total) return null;
+  if (!total || run.mode === "IMPORT") return null;
 
   const limit = current && run.plannedSteps?.find(s => s.profile === current.profile && s.target === current.target)?.limitSeconds;
   const elapsed = running && current?.startedAt ? Math.max(0, Math.round((now - Date.parse(current.startedAt)) / 1000)) : null;

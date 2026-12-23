@@ -17,7 +17,8 @@ from app.features.adapters.testssl.api import run_testssl
 from app.features.adapters.whatweb.api import TIMEOUT_SECONDS as WHATWEB_LIMIT
 from app.features.adapters.whatweb.api import run_whatweb
 from app.features.adapters.zap.api import TIMEOUT_SECONDS as ZAP_LIMIT
-from app.features.adapters.zap.api import run_zap
+from app.features.adapters.zap.api import run_zap, stop_zap
+from app.shared.dockertool import stop_containers
 
 ADAPTERS: Dict[str, Callable] = {
     "nmap": run_nmap,
@@ -36,3 +37,9 @@ TIMEOUTS: Dict[str, int] = {
     "whatweb": WHATWEB_LIMIT,
     "zap": ZAP_LIMIT,
 }
+
+
+def stop_scanners(run_id: str) -> None:
+    """End anything still scanning for this run."""
+    stop_containers(run_id)
+    stop_zap()
