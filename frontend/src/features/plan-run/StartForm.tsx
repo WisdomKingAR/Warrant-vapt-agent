@@ -10,8 +10,8 @@ import { launchLoop } from "./startDemoRun";
 import type { Readiness, ScopeSummary } from "./types";
 
 const MODES = [
-  { value: "REPLAY", label: "REPLAY · scripted demo by the project team (target 192.168.1.1)" },
-  { value: "LIVE", label: "LIVE · scan your own target with real tools and a real model" },
+  { value: "REPLAY", label: "REPLAY · recorded results for the demo target 192.168.1.1" },
+  { value: "LIVE", label: "LIVE · scan your own target with real tools" },
   { value: "IMPORT", label: "IMPORT · load results saved from another scanner" },
 ];
 
@@ -27,7 +27,7 @@ export function StartForm({ scopeId, onStarted, onImported }: Props) {
   const [scope, setScope] = useState<ScopeSummary | null>(null);
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   // REPLAY only has recordings for the demo target, so your own target starts on LIVE.
-  const demoTarget = Boolean(scope?.targets.some(t => t.startsWith("192.168.1.1")));
+  const demoTarget = Boolean(scope?.targets.some(t => t.includes("192.168.1.1")));
   const mode = picked || (demoTarget ? "REPLAY" : "LIVE");
   const importing = mode === "IMPORT";
 
@@ -50,7 +50,7 @@ export function StartForm({ scopeId, onStarted, onImported }: Props) {
       if (importing) {
         if (file) onImported(await postImport(scopeId, format, file));
       } else {
-        const { runId } = await postRun(scopeId, request.trim(), mode);
+        const { runId } = await postRun(scopeId, request.trim() || "Security review", mode);
         launchLoop(runId);
         onStarted(runId);
       }
@@ -72,15 +72,15 @@ export function StartForm({ scopeId, onStarted, onImported }: Props) {
         {MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
       </select>
       {importing ? <ImportFields format={format} onFormat={setFormat} onFile={setFile} /> : <>
-        <label className="field-label" htmlFor="analyst-request">What should the scan look for?</label>
+        <label className="field-label" htmlFor="analyst-request">Note for the report (optional)</label>
         <textarea id="analyst-request" className="text-area" rows={3} value={request} onChange={e => setRequest(e.target.value)}
-          placeholder="Review the web service for security issues." />
+          placeholder="Security review of the web service." />
       </>}
       {scope && mismatch && <Banner variant="held" message="REPLAY only works for the demo target 192.168.1.1. Choose LIVE to test your own target." />}
       {mode === "LIVE" && readiness && (readiness.liveBlockers.length > 0
         ? <Banner variant="error" message={`LIVE is not ready. ${readiness.liveBlockers.join(" ")}`} />
-        : <Banner variant="info" message="LIVE is ready. The scanner and a model provider are available." />)}
-      <Button variant="primary" disabled={busy || !scope || mismatch || (importing ? !file : !request.trim())} onClick={start}>
+        : <Banner variant="info" message="LIVE is ready. The scanners are available." />)}
+      <Button variant="primary" disabled={busy || !scope || mismatch || (importing && !file)} onClick={start}>
         {busy ? "Please wait" : importing ? "Import results" : "Start scan"}
       </Button>
     </div>

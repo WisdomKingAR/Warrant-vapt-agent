@@ -64,9 +64,6 @@ def get_readiness() -> dict:
     docker = docker_ready()
     tools = {"nmap": {"found": docker}, "nikto": {"found": docker}, "zap": zap}
     blockers = []
-    if not (gemini or qwen or openrouter):
-        blockers.append("No model provider is configured. Set GEMINI_API_KEY, QWEN_BASE_URL "
-                        "or OPENROUTER_API_KEY in backend/app.env and restart the backend.")
     if not docker:
         blockers.append("Docker is not running, so Nmap and Nikto cannot start. Open Docker Desktop.")
     if not zap["reachable"]:

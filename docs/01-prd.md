@@ -26,7 +26,7 @@ The secondary reader is the hackathon judge, who will test the system live again
 
 ## 3. Product in one paragraph
 
-DECISION. Warrant is a locally run web app. The analyst types a request. The ScopeRegistry validates targets. A planner LLM proposes the next action with a reason. The ActionGate allows, denies or holds it. Approved actions run through deterministic tool adapters (Nmap, ZAP, Nikto live). Raw output is stored, parsed into a common finding schema, and checked by a deterministic evidence checker. Findings are deduplicated, ranked by a deterministic formula, reviewed by the analyst and rendered into a PDF report. Every decision lands in a hash chained audit trail.
+DECISION, changed 23 Dec 2026. Warrant is a locally run web app. The analyst types a target. The ScopeRegistry validates it. Fixed rules in code propose the next action with a reason. The ActionGate allows, denies or holds it. Approved actions run through deterministic tool adapters (Nmap, ZAP, Nikto from Docker). Raw output is stored, parsed into a common finding schema, and checked by a deterministic evidence checker. Findings are deduplicated, ranked by a deterministic formula, reviewed by the analyst and rendered into a report. A language model writes about findings and never chooses what runs. Every decision lands in a hash chained audit trail. Rows below that mention a planner LLM describe the earlier design.
 
 ## 4. Success criteria mapped to the rubric
 

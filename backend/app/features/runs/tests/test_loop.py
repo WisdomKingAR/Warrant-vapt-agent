@@ -182,34 +182,6 @@ def test_loop_executes_one_action_then_stops():
     conn.close()
 
 
-def test_loop_stops_on_budget_exhausted():
-    """Loop stops immediately when llmCallsLeft == 0."""
-    conn = _db()
-    _seed_scope(conn)
-    run = create_run(conn, scopeId="S-001", request="test", mode="REPLAY")
-    run_id = run["runId"]
-
-    # Insert 40 fake llmCalls rows to exhaust budget.
-    from app.shared.clock import utc_now_string
-    for i in range(40):
-        conn.execute(
-            "INSERT INTO llmCalls (llmCallId, runId, role, model, cacheKey, label, "
-            "promptTokens, completionTokens, timestamp) VALUES (?, ?, 'planner', "
-            "'gemini', 'k', 'REPLAY', 0, 0, ?)",
-            (f"L-{i:04d}", run_id, utc_now_string()),
-        )
-    conn.commit()
-
-    gate = _gate(conn)
-    approvals = ApprovalQueue(conn)
-    sink = _FakeSink()
-
-    reason = run_loop(conn, run_id, "S-001", gate, approvals, {}, sink=sink)
-
-    assert reason == "budgetExhausted"
-    conn.close()
-
-
 def test_loop_error_threshold():
     """Loop stops after MAX_CONSECUTIVE_ERRORS planner failures."""
     conn = _db()

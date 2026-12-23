@@ -7,7 +7,7 @@ import { errorMessage } from "@/shared/api/client";
 import { postScope } from "./api";
 
 const DEMO_SCOPE = {
-  targets: ["192.168.1.1"],
+  targets: ["http://192.168.1.1:8080"],
   exclusions: [],
   allowedTools: ["nmap", "zap"],
   assetImpact: {},

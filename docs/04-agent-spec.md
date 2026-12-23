@@ -14,7 +14,7 @@ DECISION.
 
 | Role | Type | Phase |
 |---|---|---|
-| Planner | LLM, one per run | P0 |
+| Planner | Deterministic code, not an agent | P0 |
 | Thesis agent | LLM, family A | P1 |
 | Antithesis agent | LLM, family B, different from thesis | P1 |
 | Final agent | LLM | P1 |
@@ -22,6 +22,8 @@ DECISION.
 | Evidence checker | Deterministic code, not an agent | P0 |
 
 ## 2. Planner contract
+
+DECISION, changed 23 Dec 2026. The planner is fixed rules in code, so it needs no prompt, model or call budget. The input and output shapes below still apply. The rules are in `backend/app/features/planner/rules.py`: a step already in the history, whatever its outcome, is not proposed again, and an address range wider than one host is not scanned.
 
 ### 2.1 Input (structured fields only)
 

@@ -6,6 +6,7 @@ intentionally accepted on input, rule 9 in docs/06.
 """
 
 import json
+import re
 import sqlite3
 
 from app.features.findings.schemas import FindingIn
@@ -82,6 +83,28 @@ def get_finding(conn: sqlite3.Connection, finding_id: str) -> dict:
         for e in evidence_rows
     ]
     return out
+
+
+def _rule_title(title: str) -> str:
+    """The title without its "(3 pages)" count."""
+    return re.sub(r" \(\d+ (pages|paths)\)$", "", title)
+
+
+def find_repeat(conn: sqlite3.Connection, finding: dict) -> str | None:
+    """Id of an accepted finding in this run for the same rule on the same service."""
+    asset = finding.get("asset") or {}
+    source = (finding.get("sources") or [{}])[0]
+    rows = conn.execute(
+        "SELECT findingId, title, sources FROM findings WHERE runId = ? AND status != 'rejected' "
+        "AND assetHost = ? AND assetPort IS ?",
+        (finding.get("runId"), asset.get("host"), asset.get("port")),
+    )
+    for row in rows:
+        if (_rule_title(row["title"]) == _rule_title(finding.get("title", "")) and any(
+                s.get("tool") == source.get("tool") and s.get("ruleId") == source.get("ruleId")
+                for s in json.loads(row["sources"]))):
+            return row["findingId"]
+    return None
 
 
 def raw_excerpt(conn: sqlite3.Connection, evidence_id: str) -> dict:

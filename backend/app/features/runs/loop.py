@@ -6,6 +6,7 @@ findings, evidence checker, dedupe, and risk in sequence per docs/02 sections
 """
 
 import json
+import re
 import sqlite3
 from typing import Any, Callable, Dict, List, Optional
 
@@ -17,7 +18,7 @@ from app.features.runs.ingest import store_adapter_findings
 from app.features.runs.service import EventSink, execute_action
 from app.shared.clock import utc_now_string
 
-MAX_ITERATIONS = 12
+MAX_ITERATIONS = 30  # four steps per web service, a few services
 MAX_CONSECUTIVE_ERRORS = 3
 
 
@@ -75,23 +76,18 @@ def build_run_state(conn: sqlite3.Connection, run_id: str, scope_id: str) -> Pla
     for f in findings_rows:
         key = f"{f['assetHost']}:{f['assetPort']}"
         if key not in seen:
-            seen[key] = {"id": f["findingId"], "host": f["assetHost"],
-                         "port": f["assetPort"], "service": f["assetProtocol"] or ""}
-    inventory = list(seen.values())
-
-    # Count LLM calls for this run to compute budget remaining
-    llm_calls_used = conn.execute(
-        "SELECT COUNT(*) AS n FROM llmCalls WHERE runId = ?", (run_id,)
-    ).fetchone()["n"]
+            named = re.search(r"open service (\S+)", f["observation"] or "")
+            seen[key] = {"id": f["findingId"], "host": f["assetHost"], "port": f["assetPort"],
+                         "service": named.group(1) if named else f["assetProtocol"] or ""}
 
     return PlannerInput(
         scope=scope,
         allowedTools=allowed_tools,
         profiles=profiles,
-        inventory=inventory,
+        inventory=list(seen.values()),
         history=history,
         findings=findings,
-        budgets={"llmCallsLeft": max(0, 40 - llm_calls_used), "iterationsLeft": MAX_ITERATIONS},
+        budgets={"iterationsLeft": MAX_ITERATIONS},
     )
 
 
@@ -126,10 +122,6 @@ def run_loop(
             return "analystStopped"
 
         run_state = build_run_state(conn, run_id, scope_id)
-
-        if run_state.budgets.get("llmCallsLeft", 0) <= 0:
-            _stop(conn, run_id, "budgetExhausted", sink)
-            return "budgetExhausted"
 
         # Ask planner
         try:

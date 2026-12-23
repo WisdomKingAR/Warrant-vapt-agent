@@ -5,7 +5,7 @@ from typing import Optional
 
 from app.features.audit.api import record_entry
 from app.features.evidence.service import check_finding
-from app.features.findings.service import store_finding
+from app.features.findings.service import find_repeat, store_finding
 from app.features.runs.service import EventSink
 from app.features.scope.api import check_target
 
@@ -21,6 +21,11 @@ def store_adapter_findings(conn: sqlite3.Connection, run_id: str, scope_id: str,
                 record_entry(conn, actor="findings", event="findingOutOfScope",
                              payload={"runId": run_id, "host": host,
                                       "reason": decision["decisionReason"]})
+                continue
+            repeat = find_repeat(conn, raw_f)
+            if repeat:  # an active scan reports the passive findings again
+                record_entry(conn, actor="findings", event="findingRepeated",
+                             payload={"runId": run_id, "findingId": repeat})
                 continue
             fid = store_finding(conn, raw_f)["findingId"]
             check_result = check_finding(

@@ -2,9 +2,10 @@
 
 from app.features.findings.service import (
     count_findings,
+    find_repeat,
     get_finding,
     raw_excerpt,
     store_finding,
 )
 
-__all__ = ["count_findings", "get_finding", "raw_excerpt", "store_finding"]
+__all__ = ["count_findings", "find_repeat", "get_finding", "raw_excerpt", "store_finding"]

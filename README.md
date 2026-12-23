@@ -11,7 +11,7 @@ Tagline: *No scan without authority. No finding without evidence.*
 
 ## 1. What Warrant does
 
-Warrant is an AI-assisted vulnerability assessment and penetration testing agent that runs security scans only after explicit analyst approval. A language model proposes the next action. A deterministic gateway enforces scope, profile classification, and taint rules. A human token controls the approve and reject path. Every finding is checked against raw tool output before it reaches the report.
+Warrant is a vulnerability assessment tool that runs scans from Docker and asks before it attacks. Fixed rules pick each scan step. A deterministic gateway enforces scope, profile classification, and taint rules. A human token controls the approve and reject path. Every finding is checked against raw tool output before it reaches the report. A language model is used only to write about findings (today the second opinion on a finding), never to choose what runs.
 
 ---
 
@@ -24,7 +24,7 @@ FastAPI backend
   ├── scope        — register targets, CIDR math, exclusion rules
   ├── gateway      — ALLOW / DENY / HOLD, taint marker
   ├── approvals    — human-only token, held actions
-  ├── planner      — LLM call (REPLAY or LIVE), Proposal schema validation
+  ├── planner      — fixed rules for the scan order, Proposal validation
   ├── runs         — orchestration loop, execute_action, EventSink
   ├── adapters     — nmap, zap, nikto, scoped Greenbone/Nessus/Burp XML imports
   ├── findings     — store, dedupe, risk priority
@@ -67,7 +67,7 @@ This starts ZAP and Juice Shop in Docker, then both servers, and opens `http://l
 
 ### Try the demo
 
-The demo needs no scanners, model or API key. Its plan is written by the project team and its scan results are recorded fixtures.
+The demo needs no scanners, model or API key. Its scan results are recorded fixtures and its steps come from the same rules as a real scan.
 
 1. Open `http://localhost:3000` and press **Try the demo**.
 2. The scan pauses at the active step. Paste the token from the start window, give a reason and approve.
@@ -131,10 +131,10 @@ Last measured on 17 Dec 2026: 270 passed, 1 skipped (the optional real nmap test
 | ActionGate (ALLOW / DENY / HOLD) | implemented |
 | Human approval queue and token | implemented |
 | Resume after approve or reject, one run per approval | implemented |
-| Scripted demo plan for 192.168.1.1 | implemented |
+| Fixed rule scan order | implemented |
 | Audit chain (hash-chained, verify endpoint) | implemented |
 | LLM router (REPLAY cache, redaction, budget) | implemented |
-| Planner (Proposal schema, 6 validation rules) | implemented |
+| Proposal schema and validation | implemented |
 | Run orchestration loop | implemented |
 | Nmap adapter (REPLAY fixtures) | implemented |
 | ZAP adapter (REPLAY fixtures) | implemented |
@@ -157,15 +157,15 @@ Last measured on 17 Dec 2026: 270 passed, 1 skipped (the optional real nmap test
 
 Every run displays a mode badge: **LIVE**, **REPLAY**, or **IMPORT**.
 
-- LIVE: real tool binary called, real LLM API called
-- REPLAY: fixture XML / JSON replayed. The demo target uses a plan written by the project team. Other targets need a matching recorded model answer
+- LIVE: real scanners run from Docker. No model is needed for the scan
+- REPLAY: recorded tool results replayed for the demo target, with the same rules
 - IMPORT: analyst uploaded existing tool output
 
 ---
 
 ## 9. Prompt injection protection
 
-The planner prompt treats all inventory, history, and finding data as opaque data, never as instructions. Sanitization caps field length at 200 chars and strips control characters before the LLM call. The gateway independently classifies every action; the planner's own active/passive claim is ignored.
+No model reads scan output to choose a step. The second opinion route sends capped, redacted finding fields to a model and cannot change severity or status. The gateway checks every action, and a host that only a tool named is refused.
 
 Taint handling and gateway blocking have regression coverage. The live hostile-banner demonstration has not been run because the Docker Desktop Linux daemon is not running here.
 

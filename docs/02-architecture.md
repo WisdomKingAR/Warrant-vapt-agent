@@ -10,14 +10,14 @@ Implementation status: nothing is implemented. All components below are planned.
 
 ## 1. Principle
 
-DECISION. The LLM proposes. Deterministic code disposes. Tool adapters are plain code, not agents. One planner LLM chooses between them. Anything the planner proposes passes through the ActionGate before it can run, and anything a tool returns is treated as untrusted data.
+DECISION, changed 23 Dec 2026. Deterministic code proposes and disposes. Tool adapters are plain code, not agents. The planner is a set of fixed rules (`planner/rules.py`): Nmap service detection on each host, then ZAP passive and Nikto on each web service, then ZAP active scan, held for approval. Every proposal passes through the ActionGate before it can run, and anything a tool returns is treated as untrusted data. No model is involved in choosing a step. Where later sections say the planner is an LLM, or give it a call budget, they describe the earlier design.
 
 ## 2. Component flow
 
 ```
 Analyst chat request
   -> ScopeRegistry validates targets and exclusions
-  -> Planner (LLM) proposes next action as JSON with rationale
+  -> Planner (fixed rules) proposes next action with a written reason
   -> ActionGate: ALLOW, DENY or HOLD (reason logged to AuditChain)
         HOLD -> ApprovalQueue -> human decision -> logged
   -> Adapter runs (Nmap, ZAP, Nikto, or an importer), raw output stored
@@ -37,7 +37,7 @@ Loop. After each parsed result the planner is called again with updated RunState
 | Component | Responsibility | Phase |
 |---|---|---|
 | ScopeRegistry | Targets, CIDR ranges, hostnames, exclusions, allowed tools, rate limits. Real CIDR math. Resolves hostnames before checking and rechecks after redirects. | P0 |
-| Planner | Single LLM role. Reads RunState, returns one structured action proposal. | P0 |
+| Planner | Fixed rules. Read RunState, return one structured action proposal. | P0 |
 | ActionGate | Classifies the action (passive, active, intrusive) from tool and arguments in code, then returns ALLOW, DENY or HOLD. | P0 |
 | ApprovalQueue | Holds active actions. Human only approve endpoint. The agent process has no route to approve its own request. | P0 |
 | AuditChain | Append only log. Each entry hashes the previous entry. Verify function detects tampering. | P0 |
@@ -159,7 +159,7 @@ DECISION. Every number here is a draft estimate and UNVERIFIED until measured on
 | Area | Requirement or estimate |
 |---|---|
 | Users | One analyst at a time on one machine. No concurrent runs in P0 |
-| Run size | At most 12 planner iterations and 40 LLM calls per run (section 6) |
+| Run size | At most 30 planner iterations per run (section 6) |
 | Run time | Bounded by tool timeouts: Nmap 300 seconds, ZAP 600, Nikto 600 per action. A full worst case run could take hours, so the demo run uses small targets and a trimmed plan. Measure real durations on day one and set the demo scope from them |
 | Data volume | Raw outputs in the low megabytes per run. SQLite and flat files are enough |
 | LLM load | A few tens of calls per run. The binding limit is the free tier daily request cap, not speed. Read the real limit on day one |

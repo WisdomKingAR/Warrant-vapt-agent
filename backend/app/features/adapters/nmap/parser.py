@@ -47,11 +47,14 @@ def parse_nmap_xml(xml_content: str, run_id: str, raw_ref: str, sha256: str,
 
         hostname_el = host.find("hostnames/hostname")
         hostname = hostname_el.get("name", "") if hostname_el is not None else ""
+        # Report the name the analyst typed, so Nmap, ZAP and Nikto agree on the asset.
+        typed = host.find("hostnames/hostname[@type='user']")
+        shown = typed.get("name", "") if typed is not None else host_addr
 
         ports_el = host.find("ports")
         if ports_el is None:
             # Discovery scan: host is up but no port info. One finding for host discovery.
-            findings.append(_host_up_finding(host_addr, hostname, run_id, raw_ref, sha256, mode,
+            findings.append(_host_up_finding(shown, hostname, run_id, raw_ref, sha256, mode,
                                              _raw_host_excerpt(xml_content, host_addr)))
             continue
 
@@ -71,18 +74,21 @@ def parse_nmap_xml(xml_content: str, run_id: str, raw_ref: str, sha256: str,
             if svc is not None and svc.get("method") == "table" and service_name != "unknown":
                 answered_http = "HTTP/1" in svc.get("servicefp", "").replace("\\", "")
                 service_name = "http" if answered_http else f"{service_name} (guessed from port number)"
+            # Nmap names HTTPS as http inside an ssl tunnel.
+            if svc is not None and svc.get("tunnel") == "ssl" and service_name == "http":
+                service_name = "https"
 
             banner = _build_banner(host_addr, port_num, protocol, service_name, product, version)
             evidence_excerpt = _raw_port_excerpt(xml_content, host_addr, port_num) or banner
             finding = {
                 "runId": run_id,
-                "title": f"Open port {port_num}/{protocol} on {host_addr}",
+                "title": f"Open port {port_num}/{protocol} on {shown}",
                 "description": (
-                    f"Port {port_num}/{protocol} is open on {host_addr}. "
+                    f"Port {port_num}/{protocol} is open on {shown}. "
                     f"Service: {service_name} {product} {version}".strip()
                 ),
                 "asset": {
-                    "host": host_addr,
+                    "host": shown,
                     "port": port_num,
                     "protocol": protocol,
                 },
@@ -109,7 +115,7 @@ def parse_nmap_xml(xml_content: str, run_id: str, raw_ref: str, sha256: str,
             findings.append(finding)
 
         if not has_open:
-            findings.append(_host_up_finding(host_addr, hostname, run_id, raw_ref, sha256, mode,
+            findings.append(_host_up_finding(shown, hostname, run_id, raw_ref, sha256, mode,
                                              _raw_host_excerpt(xml_content, host_addr)))
 
     return findings

@@ -30,7 +30,7 @@ export function StartScreen() {
           <Link href="/scope" className="button-link">Scan my own lab target</Link>
         </div>
         <p className="muted small" role="status">
-          {loading ? "Starting the demo." : "The demo replays recorded results with a plan scripted by the project team. Nothing on your network is scanned."}
+          {loading ? "Starting the demo." : "The demo replays recorded scan results. The steps are picked by fixed rules. Nothing on your network is scanned."}
         </p>
       </div>
       <section className="doc" aria-labelledby="demo-plan">

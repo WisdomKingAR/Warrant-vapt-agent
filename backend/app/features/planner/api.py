@@ -18,11 +18,11 @@ def get_next_proposal(
     conn: Optional[sqlite3.Connection] = None,
     mode: Optional[str] = None,
 ) -> Proposal:
-    """Ask the planner for the next action.
+    """The next action from the fixed rules. run_id, conn and mode are not needed.
 
     This is the only callable other features may use. All logic is in service.py.
     """
-    return plan_next_action(planner_input, run_id=run_id, conn=conn, mode=mode)
+    return plan_next_action(planner_input)
 
 
 

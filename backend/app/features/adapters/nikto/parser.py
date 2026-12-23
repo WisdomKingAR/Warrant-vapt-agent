@@ -63,7 +63,8 @@ def _parse_json(raw: str, run_id: str, raw_ref: str, sha256: str,
         description = item.get("description", "")
         url = item.get("url", "")
         excerpt = description or url or "nikto finding"
-        asset: Dict[str, Any] = {"host": target_host, "url": url or target_host}
+        host = parse_target(target_host).host if target_host else ""
+        asset: Dict[str, Any] = {"host": host, "url": url or target_host}
 
         finding: Dict[str, Any] = {
             "runId": run_id,

@@ -146,7 +146,7 @@ def test_a_crash_during_resume_does_not_leave_the_action_running():
 
 def test_the_whole_demo_holds_then_finishes_after_approval():
     conn = _db()
-    _seed_scope(conn, targets=["192.168.1.1/32"])
+    _seed_scope(conn, targets=["http://192.168.1.1:8080"])
     conn.execute("UPDATE scopes SET allowedTools = '[\"nmap\", \"zap\"]'")
     run_id = create_run(conn, scopeId="S-001", request="t", mode="REPLAY")["runId"]
     queue = ApprovalQueue(conn)
@@ -158,5 +158,5 @@ def test_the_whole_demo_holds_then_finishes_after_approval():
 
     rows = conn.execute("SELECT profile, status FROM actions ORDER BY actionId").fetchall()
     assert [tuple(r) for r in rows] == [
-        ("nmapDiscovery", "done"), ("zapBaseline", "done"), ("zapActiveScan", "done"),
+        ("nmapServiceDetect", "done"), ("zapBaseline", "done"), ("zapActiveScan", "done"),
     ]

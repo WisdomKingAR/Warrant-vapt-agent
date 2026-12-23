@@ -24,6 +24,7 @@ from app.features.runs.loop import run_loop
 from app.features.runs.service import create_run
 from app.features.scope.service import check_target, register_scope
 from app.shared.db import connect, create_tables
+from app.shared.hashing import sha256_hex
 
 
 @pytest.fixture()
@@ -417,3 +418,63 @@ def test_nmap_port_table_guess_is_not_reported_as_the_service():
     seen = [f["observation"] for f in parse_nmap_xml(xml, "R-7", "ref", "s")]
     assert seen == ["port 3001/tcp open service http",
                     "port 5000/tcp open service upnp (guessed from port number)"]
+
+
+def test_nmap_reports_the_host_name_the_analyst_typed():
+    from app.features.adapters.nmap.parser import parse_nmap_xml
+
+    xml = ('<nmaprun><host><status state="up"/><address addr="127.0.0.1" addrtype="ipv4"/>'
+           '<hostnames><hostname name="localhost" type="user"/></hostnames><ports>'
+           '<port protocol="tcp" portid="3001"><state state="open"/><service name="http" method="probed"/>'
+           '</port></ports></host></nmaprun>')
+    finding = parse_nmap_xml(xml, "R-8", "ref", "s")[0]
+    assert finding["asset"]["host"] == "localhost"
+    assert finding["evidence"][0]["excerpt"] in xml
+
+
+def test_the_same_finding_from_a_second_scan_is_stored_once(conn, tmp_path):
+    from app.features.runs.ingest import store_adapter_findings
+
+    scope = _scope(conn, ["http://localhost:3001"], tools=["zap"])
+    raw = tmp_path / "zap.json"
+    raw.write_text("evidence-text", encoding="utf-8")
+
+    def finding(title):
+        return {"runId": "R-9", "title": title, "severity": "medium", "observation": "evidence-text",
+                "asset": {"host": "localhost", "port": 3001, "protocol": "tcp"},
+                "sources": [{"tool": "zap", "ruleId": "10038-1", "mode": "LIVE", "toolSeverity": "medium"}],
+                "evidence": [{"tool": "zap", "runId": "R-9", "rawRef": str(raw), "excerpt": "evidence-text",
+                              "capturedAt": "2026-01-01T00:00:00Z",
+                              "sha256": sha256_hex("evidence-text")}]}
+
+    store_adapter_findings(conn, "R-9", scope["scopeId"], [finding("CSP missing (3 pages)")])
+    store_adapter_findings(conn, "R-9", scope["scopeId"], [finding("CSP missing (9 pages)")])
+    assert conn.execute("SELECT COUNT(*) FROM findings").fetchone()[0] == 1
+
+
+def test_rules_check_a_web_port_nmap_found_on_a_typed_host(conn, tmp_path):
+    """Real gate, no patching. The URL built from Nmap output must not be refused as tainted."""
+    from app.features.adapters.nmap.parser import parse_nmap_xml
+
+    scope = _scope(conn, ["localhost"], tools=["nmap", "zap"])
+    run = create_run(conn, scopeId=scope["scopeId"], request="t", mode="REPLAY")
+    xml = ('<nmaprun><host><status state="up"/><address addr="127.0.0.1" addrtype="ipv4"/>'
+           '<hostnames><hostname name="localhost" type="user"/></hostnames><ports>'
+           '<port protocol="tcp" portid="9443"><state state="open"/>'
+           '<service name="http" tunnel="ssl" method="probed"/></port></ports></host></nmaprun>')
+    raw = tmp_path / "nmap.xml"
+    raw.write_text(xml, encoding="utf-8")
+    taints = TaintMarker()
+    adapters = {"nmap": lambda a: {"status": "done",
+                                   "findings": parse_nmap_xml(xml, a["runId"], str(raw), sha256_hex(xml))},
+                "zap": lambda a: {"status": "done", "findings": []}}
+    queue = ApprovalQueue(conn)
+    queue.issue_token()
+
+    reason = run_loop(conn, run["runId"], scope["scopeId"],
+                      ActionGate(conn, scope_id=scope["scopeId"], taints=taints), queue, adapters)
+
+    rows = conn.execute("SELECT profile, target, status FROM actions ORDER BY rowid").fetchall()
+    assert [tuple(r) for r in rows][:2] == [("nmapServiceDetect", "localhost", "done"),
+                                            ("zapBaseline", "https://localhost:9443", "done")]
+    assert reason == "awaitingApproval"
