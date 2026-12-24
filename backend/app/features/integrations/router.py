@@ -60,7 +60,7 @@ def _zap_status() -> dict:
 def get_readiness() -> dict:
     """Report which LIVE parts are usable. Never returns a secret, only yes or no."""
     gemini = bool(os.getenv("GEMINI_API_KEY"))
-    qwen = bool(os.getenv("QWEN_BASE_URL"))
+    compatible = bool(os.getenv("OPENAI_COMPATIBLE_BASE_URL") or os.getenv("QWEN_BASE_URL"))
     openrouter = bool(os.getenv("OPENROUTER_API_KEY"))
     zap = _zap_status()
     docker = docker_ready()
@@ -73,8 +73,8 @@ def get_readiness() -> dict:
     return {
         "llm": {
             "envMode": os.getenv("LLM_MODE", "REPLAY").upper(),
-            "gemini": gemini, "qwen": qwen, "openrouter": openrouter,
-            "fallbackOrder": os.getenv("LLM_FALLBACK_ORDER", "gemini,qwen,openrouter"),
+            "gemini": gemini, "openai": compatible, "openrouter": openrouter,
+            "fallbackOrder": os.getenv("LLM_FALLBACK_ORDER", "gemini,openai,openrouter"),
         },
         "tools": tools,
         "liveBlockers": blockers,

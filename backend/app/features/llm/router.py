@@ -6,10 +6,10 @@ Per-run budget tracking. Recording to disk cache and llmCalls table.
 
 Live providers, tried in order until one answers (docs/04 section 5, fallback):
   1. gemini      GEMINI_API_KEY, GEMINI_MODEL
-  2. qwen        QWEN_BASE_URL, QWEN_MODEL, QWEN_API_KEY (any OpenAI compatible
+  2. openai      OPENAI_COMPATIBLE_BASE_URL, _MODEL, _API_KEY (any OpenAI compatible
                  server: Ollama, OpenRouter, DashScope, vLLM)
   3. openrouter  OPENROUTER_API_KEY, OPENROUTER_MODEL
-Set LLM_FALLBACK_ORDER (for example "gemini,qwen") to change the order.
+Set LLM_FALLBACK_ORDER (for example "gemini,openai") to change the order.
 """
 
 import json
@@ -32,12 +32,17 @@ from app.shared.ids import make_id
 DEFAULT_BUDGET = 40
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 DEFAULT_OPENROUTER_MODEL = "openrouter/auto"
-DEFAULT_QWEN_MODEL = "qwen2.5:7b"  # an Ollama tag. Set QWEN_MODEL for other providers.
+DEFAULT_COMPATIBLE_MODEL = "qwen2.5:7b"  # an Ollama tag. Set OPENAI_COMPATIBLE_MODEL for others.
 
 _GEMINI_ROLES = ("planner", "thesis", "final", "report", "explain", "chat")
 _RETRYABLE_STATUS = {429, 503}  # busy: worth one more try
 _THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _CODE_FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
+
+
+def compatible_setting(name: str) -> str:
+    """An OPENAI_COMPATIBLE_ setting. The older QWEN_ names are still read."""
+    return (os.getenv(f"OPENAI_COMPATIBLE_{name}") or os.getenv(f"QWEN_{name}") or "").strip()
 
 
 def extract_json(text: str) -> Dict[str, Any]:
@@ -107,7 +112,7 @@ class ModelRouter:
         )
         gemini_key = os.getenv("GEMINI_API_KEY", "")
         openrouter_key = os.getenv("OPENROUTER_API_KEY", "")
-        has_live_provider = bool(gemini_key or openrouter_key or os.getenv("QWEN_BASE_URL"))
+        has_live_provider = bool(gemini_key or openrouter_key or compatible_setting("BASE_URL"))
 
         used_model = chosen_model
         if effective_mode != "LIVE":
@@ -119,8 +124,8 @@ class ModelRouter:
             # Used to fall back to REPLAY silently, which showed up as a confusing
             # cache miss. Say what is actually wrong.
             raise RuntimeError(
-                "LIVE mode needs a model provider. Set GEMINI_API_KEY, QWEN_BASE_URL "
-                "or OPENROUTER_API_KEY in backend/app.env, or run in REPLAY mode."
+                "LIVE mode needs a model provider. Set GEMINI_API_KEY, OPENAI_COMPATIBLE_BASE_URL "
+                "or OPENROUTER_API_KEY in backend/.env, or run in REPLAY mode."
             )
         else:
             self._last_used = None
@@ -175,17 +180,18 @@ class ModelRouter:
     def _provider_order(self, role: str) -> List[str]:
         configured = os.getenv("LLM_FALLBACK_ORDER", "")
         if configured.strip():
-            return [name.strip().lower() for name in configured.split(",") if name.strip()]
+            names = [name.strip().lower() for name in configured.split(",") if name.strip()]
+            return ["openai" if name == "qwen" else name for name in names]  # old name
         if role in _GEMINI_ROLES:
-            return ["gemini", "qwen", "openrouter"]
-        return ["openrouter", "qwen", "gemini"]  # keep a different family first
+            return ["gemini", "openai", "openrouter"]
+        return ["openrouter", "openai", "gemini"]  # keep a different family first
 
     def _model_for(self, provider: str, requested: str) -> str:
         if provider == "gemini":
             return requested if "gemini" in requested.lower() else os.getenv(
                 "GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
-        if provider == "qwen":
-            return os.getenv("QWEN_MODEL", DEFAULT_QWEN_MODEL)
+        if provider == "openai":
+            return compatible_setting("MODEL") or DEFAULT_COMPATIBLE_MODEL
         return requested if "gemini" not in requested.lower() else os.getenv(
             "OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL)
 
@@ -204,10 +210,10 @@ class ModelRouter:
         503 plannerUnavailable instead of a generic internal error. Request URLs
         carry API keys, so they are never included in the message.
         """
-        qwen_base = os.getenv("QWEN_BASE_URL", "").strip()
+        compatible_base = compatible_setting("BASE_URL")
         ready = {
             "gemini": bool(gemini_key),
-            "qwen": bool(qwen_base),
+            "openai": bool(compatible_base),
             "openrouter": bool(openrouter_key),
         }
         attempts: List[str] = []
@@ -218,7 +224,7 @@ class ModelRouter:
             try:
                 result = self._try_provider(
                     provider, used, system_prompt, user_input,
-                    gemini_key, openrouter_key, qwen_base,
+                    gemini_key, openrouter_key, compatible_base,
                 )
                 self._last_used = f"{provider}:{used}"
                 return result
@@ -232,17 +238,17 @@ class ModelRouter:
 
     def _try_provider(
         self, provider: str, model: str, system_prompt: str, user_input: str,
-        gemini_key: str, openrouter_key: str, qwen_base: str,
+        gemini_key: str, openrouter_key: str, compatible_base: str,
     ) -> Tuple[Dict[str, Any], int, int]:
         """One provider call. A 429 or 503 gets one retry after a short wait."""
         for attempt in range(2):
             try:
                 if provider == "gemini":
                     return self._call_gemini_api(model, system_prompt, user_input, gemini_key)
-                if provider == "qwen":
-                    return self._call_qwen_api(
-                        qwen_base, model, system_prompt, user_input,
-                        os.getenv("QWEN_API_KEY", ""),
+                if provider == "openai":
+                    return self._call_openai_api(
+                        compatible_base, model, system_prompt, user_input,
+                        compatible_setting("API_KEY"),
                     )
                 return self._call_openrouter_api(model, system_prompt, user_input, openrouter_key)
             except httpx.HTTPStatusError as exc:
@@ -305,7 +311,7 @@ class ModelRouter:
             "https://openrouter.ai/api/v1", model, system_prompt, user_input, api_key
         )
 
-    def _call_qwen_api(
+    def _call_openai_api(
         self, base_url: str, model: str, system_prompt: str, user_input: str, api_key: str
     ) -> Tuple[Dict[str, Any], int, int]:
         return self._call_openai_compatible(base_url, model, system_prompt, user_input, api_key)

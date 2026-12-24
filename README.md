@@ -29,7 +29,7 @@ Scan only systems you own or have written permission to test.
 
 No model chooses what runs. The scan order is plain code in `backend/app/features/planner/rules.py`, so a scan needs no API key.
 
-A language model (Gemini) only writes: the report summary and fix advice, an explanation of a finding, a second opinion, and filling the target form from a sentence. It gets capped and redacted finding fields, its answers are labelled, and it cannot change severity or status.
+A language model only writes: the report summary and fix advice, an explanation of a finding, a second opinion, and filling the target form from a sentence. It gets capped and redacted finding fields, its answers are labelled, and it cannot change severity or status.
 
 ## Setup
 
@@ -71,6 +71,18 @@ This starts ZAP, OWASP Juice Shop as a practice target on `http://localhost:3001
 
 Press **Try the demo**. It replays recorded scan results, so nothing is scanned and no key is needed. When it pauses, paste the token, give a reason and approve.
 
+## Your own model key
+
+Scans need no key. For the writing features, open `backend/.env`, set `LLM_MODE=LIVE`, fill in one of these and restart.
+
+| Provider | Lines to fill |
+|---|---|
+| Google Gemini | `GEMINI_API_KEY`, optionally `GEMINI_MODEL` |
+| OpenRouter | `OPENROUTER_API_KEY`, optionally `OPENROUTER_MODEL` |
+| OpenAI, Groq, Ollama and similar | `OPENAI_COMPATIBLE_BASE_URL`, `_API_KEY`, `_MODEL` |
+
+A local Ollama needs no key, and the findings then never leave your machine. Only Gemini has been tried against a real service here.
+
 ## Settings
 
 `backend/.env.example` lists every variable with a note. The main ones:
@@ -80,7 +92,6 @@ Press **Try the demo**. It replays recorded scan results, so nothing is scanned 
 | `ZAP_BASE_URL`, `ZAP_API_KEY` | The ZAP container |
 | `RUN_OUTPUT_DIR` | Where raw scanner output is kept |
 | `LLM_MODE` | `REPLAY` (recorded answers, default) or `LIVE` |
-| `GEMINI_API_KEY` | Needed only for `LIVE` writing features |
 | `DB_PATH` | SQLite file |
 
 ## Safety design

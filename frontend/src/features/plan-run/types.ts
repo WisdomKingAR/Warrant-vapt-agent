@@ -39,7 +39,7 @@ export interface ScopeSummary {
   allowedTools: string[];
 }
 export interface Readiness {
-  llm: { envMode: string; gemini: boolean; qwen: boolean; openrouter: boolean; fallbackOrder: string };
+  llm: { envMode: string; gemini: boolean; openai: boolean; openrouter: boolean; fallbackOrder: string };
   tools: {
     nmap: { found: boolean };
     nikto: { found: boolean };

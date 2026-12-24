@@ -271,9 +271,9 @@ def test_extract_json_handles_fences_and_thinking():
         extract_json("no json here")
 
 
-def test_gemini_failure_falls_back_to_qwen(tmp_path, monkeypatch):
+def test_gemini_failure_falls_back_to_openai_compatible(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "g")
-    monkeypatch.setenv("QWEN_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_BASE_URL", "http://localhost:11434/v1")
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     router = ModelRouter(cache_dir=tmp_path)
 
@@ -281,25 +281,25 @@ def test_gemini_failure_falls_back_to_qwen(tmp_path, monkeypatch):
         raise _status_error(503)
 
     monkeypatch.setattr(router, "_call_gemini_api", gemini_down)
-    monkeypatch.setattr(router, "_call_qwen_api", lambda *a, **k: ({"decision": "stop"}, 5, 6))
+    monkeypatch.setattr(router, "_call_openai_api", lambda *a, **k: ({"decision": "stop"}, 5, 6))
     result, record = router.call_json("planner", "sys", "in", run_id="R-9", mode="LIVE")
     assert result == {"decision": "stop"}
-    assert record.label == "LIVE" and record.model.startswith("qwen:")
+    assert record.label == "LIVE" and record.model.startswith("openai:")
 
 
 def test_all_providers_failing_reports_each_reason(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "g")
-    monkeypatch.setenv("QWEN_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_BASE_URL", "http://localhost:11434/v1")
     router = ModelRouter(cache_dir=tmp_path)
     monkeypatch.setattr(router, "_call_gemini_api", lambda *a, **k: (_ for _ in ()).throw(_status_error(404)))
-    monkeypatch.setattr(router, "_call_qwen_api", lambda *a, **k: (_ for _ in ()).throw(httpx.ConnectError("x")))
+    monkeypatch.setattr(router, "_call_openai_api", lambda *a, **k: (_ for _ in ()).throw(httpx.ConnectError("x")))
     with pytest.raises(RuntimeError) as err:
         router.call_json("planner", "sys", "in", mode="LIVE")
-    assert "gemini" in str(err.value) and "HTTP 404" in str(err.value) and "qwen" in str(err.value)
+    assert "gemini" in str(err.value) and "HTTP 404" in str(err.value) and "openai" in str(err.value)
 
 
 def test_live_without_any_provider_says_so(tmp_path, monkeypatch):
-    for name in ("GEMINI_API_KEY", "OPENROUTER_API_KEY", "QWEN_BASE_URL"):
+    for name in ("GEMINI_API_KEY", "OPENROUTER_API_KEY", "OPENAI_COMPATIBLE_BASE_URL", "QWEN_BASE_URL"):
         monkeypatch.delenv(name, raising=False)
     with pytest.raises(RuntimeError, match="LIVE mode needs a model provider"):
         ModelRouter(cache_dir=tmp_path).call_json("planner", "s", "i", mode="LIVE")
@@ -308,12 +308,25 @@ def test_live_without_any_provider_says_so(tmp_path, monkeypatch):
 def test_run_mode_overrides_the_environment_variable(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_MODE", "LIVE")
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_COMPATIBLE_BASE_URL", raising=False)
     monkeypatch.delenv("QWEN_BASE_URL", raising=False)
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     # A REPLAY run must replay even when LLM_MODE says LIVE: a cache miss, not a live call.
     with pytest.raises(Exception) as err:
         ModelRouter(cache_dir=tmp_path).call_json("planner", "s", "i", mode="REPLAY")
     assert "LIVE mode needs" not in str(err.value)
+
+
+def test_the_old_qwen_names_still_work(tmp_path, monkeypatch):
+    for name in ("GEMINI_API_KEY", "OPENROUTER_API_KEY", "OPENAI_COMPATIBLE_BASE_URL", "OPENAI_COMPATIBLE_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("QWEN_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.setenv("QWEN_MODEL", "old-model")
+    monkeypatch.setenv("LLM_FALLBACK_ORDER", "qwen")
+    router = ModelRouter(cache_dir=tmp_path)
+    monkeypatch.setattr(router, "_call_openai_api", lambda *a, **k: ({"ok": 1}, 1, 1))
+    _, record = router.call_json("planner", "sys", "in", run_id="R-9", mode="LIVE")
+    assert record.model == "openai:old-model"
 
 
 # ---- database migration keeps an existing warrant.db ---- #
