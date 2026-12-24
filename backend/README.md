@@ -12,10 +12,10 @@ py -3.11 -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 $env:LLM_MODE = "REPLAY"
-python -m uvicorn app.main:app --reload --port 8000
+python -m uvicorn app.main:app --reload --port 8100
 ```
 
-The API prints the human approval token at startup. Open `http://127.0.0.1:8000/health` to check readiness. Set `DB_PATH` before starting to use a different database.
+The API prints the human approval token at startup. Open `http://127.0.0.1:8100/health` to check readiness. Set `DB_PATH` before starting to use a different database.
 
 ## Tests
 

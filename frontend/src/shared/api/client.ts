@@ -2,7 +2,7 @@
 // All HTTP calls go through this module. No API routes or server actions.
 
 const BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8100";
 
 interface ApiError {
   error?: string | { code?: string; message?: string; requestId?: string };

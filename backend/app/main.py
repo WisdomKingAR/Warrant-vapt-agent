@@ -6,7 +6,7 @@ Startup sequence:
 3. Mount feature routers under /api.
 4. Mount human-only router under /api/human (token dependency).
 5. Mount WebSocket at /ws/runs/{run_id}.
-6. CORS: localhost:3000 only.
+6. CORS: the local screen only, port 3100 unless WARRANT_UI_PORT says otherwise.
 7. Rate limiting: simple in-process counter middleware (IP-based).
 """
 
@@ -135,12 +135,18 @@ async def request_context(request: Request, call_next):
     return response
 
 
+def ui_origins() -> list:
+    """Where the screen is served from. Not 3000, which scanned apps often use."""
+    port = int(os.getenv("WARRANT_UI_PORT") or 3100)
+    return [f"http://localhost:{port}", f"http://127.0.0.1:{port}"]
+
+
 # Middleware order matters. Starlette makes the LAST one added the OUTERMOST.
 # CORS is added after the others on purpose, so that 429 and 500 replies carry
 # CORS headers. Otherwise the browser hides them behind "Failed to fetch".
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=ui_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

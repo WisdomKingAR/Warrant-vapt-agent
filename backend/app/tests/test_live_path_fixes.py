@@ -373,7 +373,7 @@ def test_error_replies_carry_cors_headers():
     main.app.add_api_route("/api/_boom", boom, methods=["GET"])
     try:
         client = TestClient(main.app, raise_server_exceptions=False)
-        origin = {"Origin": "http://localhost:3000"}
+        origin = {"Origin": "http://localhost:3100"}
         assert client.get("/api/_boom", headers=origin).headers.get("access-control-allow-origin")
         main._LIMITS_BY_PREFIX["/api/integrations"] = 0
         limited = client.get("/api/integrations/", headers=origin)

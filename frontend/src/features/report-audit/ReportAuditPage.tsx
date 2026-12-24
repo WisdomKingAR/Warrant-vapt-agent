@@ -11,7 +11,7 @@ import { AuditLog } from "./AuditLog";
 import { IntegrationStatus } from "./IntegrationStatus";
 import type { Report } from "./types";
 
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8100";
 
 export function ReportAuditPage() {
   const { runId, restored } = useRun();

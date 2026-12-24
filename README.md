@@ -61,7 +61,9 @@ docker compose -f lab/docker-compose.yml run --rm nuclei -update-templates
 .\start.ps1
 ```
 
-This starts ZAP, OWASP Juice Shop as a practice target on `http://localhost:3001`, an HTTPS copy on `https://localhost:3443`, the backend and the frontend, then opens `http://localhost:3000`. The approval token is printed in the same window. Press Ctrl+C to stop the two servers.
+This starts ZAP, OWASP Juice Shop as a practice target on `http://localhost:3001`, an HTTPS copy on `https://localhost:3443`, the backend and the frontend, then opens `http://localhost:3100`. The approval token is printed in the same window. Press Ctrl+C to stop the two servers.
+
+Warrant uses ports 3100 and 8100, so an app you want to scan can keep 3000 and 8000. To change them, run `.\start.ps1 -UiPort 4200 -ApiPort 9100`.
 
 ### Demo without Docker
 

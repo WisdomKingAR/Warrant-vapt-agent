@@ -46,7 +46,7 @@ export type RunEvent =
 // ---------------------------------------------------------------------------
 // Hook
 // ---------------------------------------------------------------------------
-const WS_BASE = process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:8000";
+const WS_BASE = process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:8100";
 const RECONNECT_DELAY_MS = 2000;
 
 export function useRunEvents(runId: string | null): {
