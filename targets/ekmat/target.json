@@ -1,0 +1,6 @@
+{
+  "name": "Ekmat",
+  "targets": ["http://localhost:5173", "http://localhost:8000"],
+  "tools": ["nmap", "whatweb", "zap"],
+  "start": ".\\targets\\ekmat\\start.ps1 -Path <Ekmat folder> -Scan"
+}

@@ -45,6 +45,7 @@ from app.features.runs.events import manager as run_event_manager
 from app.features.runs.router import close_interrupted_runs
 from app.features.runs.router import router as runs_router
 from app.features.scope.router import router as scope_router
+from app.features.targets.router import router as targets_router
 from app.shared.db import get_conn, create_tables
 from app.shared.errors import make_error
 
@@ -155,6 +156,7 @@ app.add_middleware(
 
 # Mount all feature routers under /api.
 app.include_router(scope_router, prefix="/api")
+app.include_router(targets_router, prefix="/api")
 app.include_router(runs_router, prefix="/api")
 app.include_router(planner_router, prefix="/api")
 app.include_router(findings_router, prefix="/api")

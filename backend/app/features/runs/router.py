@@ -20,10 +20,12 @@ from app.features.runs.adapters import ADAPTERS, TIMEOUTS, stop_scanners
 from app.features.runs.loop import build_run_state
 from app.features.runs.resume import ResumeError, resume_run
 from app.features.runs.service import create_run, execute_action, stop_run
+from app.features.scope.api import scope_record
 from app.features.gateway.service import ActionGate, TaintMarker
 from app.features.approvals.service import ApprovalQueue
 from app.shared.clock import utc_now_string
 from app.shared.db import get_conn
+from app.shared.reach import silent_services
 
 logger = logging.getLogger("warrant.runs")
 router = APIRouter(prefix="/runs", tags=["runs"])
@@ -52,9 +54,29 @@ class ExecuteActionRequest(BaseModel):
 # ---- Routes ---------------------------------------------------------------- #
 
 
+def _refuse_if_silent(scope_id: str) -> None:
+    """A live scan of an app that is not running only produces empty results."""
+    conn = get_conn()
+    try:
+        targets = scope_record(conn, scope_id)["targets"]
+    except LookupError:
+        return  # create() answers this with a 404
+    finally:
+        conn.close()
+    silent = silent_services(targets)
+    if silent:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"error": "targetNotAnswering", "message":
+                    f"Nothing answers at {', '.join(silent)}. Start the app, then try again."},
+        )
+
+
 @router.post("/", status_code=status.HTTP_201_CREATED)
 async def create(body: CreateRunRequest) -> dict:
     """Create a new run. Returns runId, status, and mode."""
+    if body.mode == "LIVE":
+        await run_in_threadpool(_refuse_if_silent, body.scopeId)
     conn = get_conn()
     try:
         # Scope must exist; fail fast with a clear 404 if not.

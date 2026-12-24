@@ -41,7 +41,7 @@ function Stop-Tree($id, $since) {
 $started = @()
 try {
     $started += Start-Process $python '-m uvicorn app.main:create_app --factory --port 8000' -WorkingDirectory $backend -NoNewWindow -PassThru
-    $started += Start-Process 'npm.cmd' 'run dev' -WorkingDirectory $frontend -NoNewWindow -PassThru
+    $started += Start-Process 'npm.cmd' 'run dev -- --host 127.0.0.1' -WorkingDirectory $frontend -NoNewWindow -PassThru
     Write-Host "`nEkmat: screen http://localhost:5173 , API http://localhost:8000 . Press Ctrl+C to stop."
     while (-not ($started | Where-Object { $_.HasExited })) { Start-Sleep -Seconds 1 }
 }

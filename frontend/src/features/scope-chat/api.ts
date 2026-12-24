@@ -1,5 +1,5 @@
 import { api } from "@/shared/api/client";
-import type { Scope, CheckResult } from "./types";
+import type { Scope, CheckResult, LocalApp } from "./types";
 
 interface ScopePayload {
   targets: string[];
@@ -8,6 +8,8 @@ interface ScopePayload {
   assetImpact: Record<string, unknown>;
   rateLimits: Record<string, unknown>;
 }
+
+export const getTargets = () => api<LocalApp[]>("/api/targets");
 
 export const postScope = (data: ScopePayload) =>
   api<Scope>("/api/scope/", { method: "POST", body: JSON.stringify(data) });

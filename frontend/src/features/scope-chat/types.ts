@@ -13,3 +13,11 @@ export interface CheckResult {
   resolvedAddresses?: string[];
 }
 
+export interface LocalApp {
+  id: string;
+  name: string;
+  targets: string[];
+  tools: string[];
+  start: string;
+  running: boolean;
+}

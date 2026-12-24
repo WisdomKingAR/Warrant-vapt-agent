@@ -6,6 +6,7 @@ import { useScopeChat } from "./useScopeChat";
 import { CheckTarget } from "./CheckTarget";
 import { AllowSummary } from "./AllowSummary";
 import { DescribeScan } from "./DescribeScan";
+import { YourApps } from "./YourApps";
 
 const TOOLS = [
   { id: "nmap", name: "Nmap", help: "Finds open ports and the services behind them." },
@@ -60,6 +61,7 @@ export function ScopeChatPage() {
 
       <div className="cols">
         <div className="form-stack">
+          <YourApps onPick={(found, tools) => { setTargets(found.join("\n")); setAllowedTools(tools); }} />
           <DescribeScan onSuggest={(found, tools) => {
             setTargets(found.join("\n"));
             if (tools.length > 0) setAllowedTools(tools);

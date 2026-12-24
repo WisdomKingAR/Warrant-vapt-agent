@@ -1,0 +1,6 @@
+{
+  "name": "CivicFix",
+  "targets": ["http://localhost:3000", "http://localhost:4000"],
+  "tools": ["nmap", "whatweb", "zap"],
+  "start": ".\\targets\\civicfix\\start.ps1 -Path <CivicFix folder> -Scan"
+}
