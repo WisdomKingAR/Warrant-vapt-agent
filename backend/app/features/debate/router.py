@@ -30,7 +30,7 @@ async def get_result(finding_id: str) -> dict:
 
 
 @router.post("/{finding_id}/run", status_code=status.HTTP_201_CREATED)
-async def run_debate(finding_id: str):
+def run_debate(finding_id: str):
     conn = get_conn()
     try:
         existing = conn.execute(

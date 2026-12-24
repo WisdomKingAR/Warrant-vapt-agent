@@ -9,8 +9,11 @@ UNVERIFIED: verify args against real nikto binary on first lab run.
 
 PROFILES = {
     # Default scan: checks for common issues without exploitation.
-    # Classified passive per docs/05 section 2 until organizers say otherwise.
-    "niktoDefault": ["-Format", "json", "-o"],
+    # Classified active per docs/05 section 2, so it waits for approval.
+    # Tuning x6 leaves out denial of service checks. maxtime ends the scan
+    # before TIMEOUT_SECONDS does.
+    "niktoDefault": ["-Tuning", "x6", "-maxtime", "540s", "-nointeractive",
+                     "-ask", "no", "-Format", "json", "-o"],
 }
 
 TIMEOUT_SECONDS = 600   # Nikto scans can be slow. Tune after first lab run.

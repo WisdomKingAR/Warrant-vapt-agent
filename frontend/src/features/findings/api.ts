@@ -22,7 +22,11 @@ export interface DebateResult {
   antithesis: { verdict: string; note: string; checks: Record<string, boolean> };
   final: { status: string; uncertaintyNote: string };
   mode: "LIVE" | "REPLAY";
+  sameModel?: boolean;
 }
 
 export const runDebate = (id: string) => api<DebateResult>(`/api/debate/${id}/run`, { method: "POST" });
 
+export interface Explanation { explanation: string; fix: string; model: string; mode: "LIVE" | "REPLAY"; }
+
+export const explainFinding = (id: string) => api<Explanation>(`/api/findings/${id}/explain`, { method: "POST" });

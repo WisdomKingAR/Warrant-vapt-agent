@@ -6,7 +6,7 @@ import { useScope } from "@/app/providers";
 import { errorMessage } from "@/shared/api/client";
 
 export function useScopeChat() {
-  const { scopeId, setScopeId, restored } = useScope();
+  const { scopeId, setScopeId, setRunId, restored } = useScope();
   const [scope, setScope] = useState<Scope | null>(null);
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -27,10 +27,13 @@ export function useScopeChat() {
     try {
       const s = await postScope({ targets, exclusions, allowedTools, assetImpact: {}, rateLimits: {} });
       setScope(s);
+      setCheckResult(null);
+      setRunId(null); // an earlier run belongs to the replaced target
       setScopeId(s.scopeId);
-    } catch (e) { setError(errorMessage(e)); }
+      return true;
+    } catch (e) { setError(errorMessage(e)); return false; }
     finally { setLoading(false); }
-  }, [setScopeId]);
+  }, [setScopeId, setRunId]);
 
   const check = useCallback(async (target: string) => {
     if (!scope) return;
@@ -42,5 +45,7 @@ export function useScopeChat() {
     finally { setLoading(false); }
   }, [scope]);
 
-  return { scope, checkResult, loading, error, submit, check };
+  const restoring = !restored || (scopeId !== "" && !scope);
+
+  return { scope, restoring, checkResult, loading, error, submit, check };
 }

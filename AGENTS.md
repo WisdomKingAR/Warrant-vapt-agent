@@ -1,8 +1,8 @@
 # Warrant agent rules
 
-This file governs every coding session on the Warrant project, an analyst led AI VAPT agent for the DataOps Innovation Hackathon 2026 by Aaryan Raorane. Tagline: No scan without authority, no finding without evidence.
+This file governs every coding session on Warrant, a local vulnerability assessment tool by Aaryan Raorane. Tagline: No scan without authority, no finding without evidence.
 
-It holds the session rule blocks from docs/12 section 5, docs/14 section 9 and docs/13 section 9, plus the writing style and honesty rules of the build session. If a rule here conflicts with the hackathon rules PDF or the problem statement PDF, those win, then the docs, then this file. Created per session rules step 1.0. Files are read fresh by the coding tool (Codebuff, standard name AGENTS.md). If the builder opens this project in a tool that looks for a different rules file name, create that file with identical content. UNVERIFIED which names OpenCode and Freebuff prefer.
+The README and the code are the current truth. The files in docs are design records. Files are read fresh by the coding tool (standard name AGENTS.md).
 
 ## Writing style for everything you write
 
@@ -22,9 +22,9 @@ No dashes or underscores in prose, periods and commas only, plain tone, no fille
 
 ## Session process
 
-1. One step at a time, following docs/12 in order. Write the tests first where the doc requires it. Run them, show the result, commit with a clear message. Never squash or rewrite history.
-2. After every step, stop and print what changed, each new file with one plain sentence on what it does, how it was tested, and what is still not working. Then wait for the builder.
-3. Work only on the current step. No extra features. Nothing from P1 or P2 until the builder says the thin P0 gate passed.
+1. Write the tests first for a behaviour change, run them, and commit with a clear message. Never squash or rewrite history.
+2. After a change, say what changed, how it was tested, and what still does not work.
+3. Work only on what was asked. No extra features.
 4. Respect the folder rules, dependency directions and the one way import rules in docs/12 section 2 and docs/14 section 2. No new dependency unless it is first proposed, the builder agrees, and docs/03 is updated.
 5. Tell the builder before any command that scans anything. Scan only the lab targets in compose, bound to localhost. Never scan a public or third party host.
 6. Never put secrets in code, logs, prompts or commits. Check before every commit.
@@ -85,7 +85,7 @@ No shadows, gradients, animation, illustrations or chart libraries.
 Colour only for severity, status, gate and mode, always with a text label.
 Evidence is verbatim monospace text. AI inference is visibly separate and labelled.
 Mode badges (LIVE, IMPORT, REPLAY) are always visible.
-Approve and reject controls exist only on the Approvals screen.
+Approve and reject controls exist only in the approvals feature, shown inside the Scan step beside the held action.
 Radius 4px, borders 1px, spacing in 4px steps. Control borders use borderStrong.
 Colours come from CSS variables in tokens.css, never hex values in components.
 Visible focus on every control.

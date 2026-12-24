@@ -38,7 +38,10 @@ def test_profile_table_matches_docs_05_section_2():
     assert PROFILES == {
         "nmap": {"nmapDiscovery": "passive", "nmapServiceDetect": "passive"},
         "zap": {"zapBaseline": "passive", "zapActiveScan": "active"},
-        "nikto": {"niktoDefault": "passive"},
+        "nikto": {"niktoDefault": "active"},
+        "whatweb": {"whatwebIdentify": "passive"},
+        "testssl": {"testsslCheck": "passive"},
+        "nuclei": {"nucleiScan": "active"},
     }
 
 
@@ -106,3 +109,18 @@ def test_gate_writes_audit_entries_for_every_decision(conn):
     ).fetchall()
     assert len(rows) == 2
     assert all(row["actor"] == "gateway" for row in rows)
+
+
+def test_active_scan_stays_held_after_scan_output_names_the_target(tmp_path):
+    db = connect(tmp_path / "named.sqlite3")
+    create_tables(db)
+    scope_service.register_scope(
+        db, targets=["192.0.2.77"], exclusions=[], assetImpact={},
+        allowedTools=["zap"], rateLimits={}, actor="test",
+    )
+    gate = ActionGate(db, scope_id="S-0001", taints=TaintMarker())
+    gate.observe_tool_output("Nmap scan report for 192.0.2.77")
+    decision = gate.decide("zap", "192.0.2.77", "zapActiveScan", {}, resolver=RESOLVER_IN)
+    assert decision["decision"] == "HOLD"
+    assert decision["flagged"] is True
+    db.close()

@@ -29,7 +29,7 @@ class Proposal(BaseModel):
     decision: Literal["runTool", "act", "importFile", "stop"] = Field(
         description="The decision: run a tool, import an existing file, or stop"
     )
-    tool: Optional[Literal["nmap", "zap", "nikto", "none"]] = Field(
+    tool: Optional[Literal["nmap", "zap", "nikto", "whatweb", "testssl", "nuclei", "none"]] = Field(
         default=None, description="Tool to run if decision is runTool or act"
     )
     target: Optional[str] = Field(

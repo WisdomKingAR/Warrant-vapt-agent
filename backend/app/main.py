@@ -35,12 +35,14 @@ from app.features.approvals.router import router as approvals_router
 from app.features.approvals.service import ApprovalQueue
 from app.features.audit.router import router as audit_router
 from app.features.evidence.router import router as evidence_router
+from app.features.assist.router import router as assist_router
 from app.features.debate.router import router as debate_router
 from app.features.findings.router import router as findings_router
 from app.features.integrations.router import router as integrations_router
 from app.features.reports.router import router as reports_router
 from app.features.planner.router import router as planner_router
 from app.features.runs.events import manager as run_event_manager
+from app.features.runs.router import close_interrupted_runs
 from app.features.runs.router import router as runs_router
 from app.features.scope.router import router as scope_router
 from app.shared.db import get_conn, create_tables
@@ -63,6 +65,7 @@ _LIMITS_BY_PREFIX = {
     "/api/approvals": 60,
     "/api/evidence": 60,
     "/api/debate": 10,
+    "/api/assist": 10,
     "/api/import": 5,
     "/api/integrations": 120,
 }
@@ -82,6 +85,7 @@ def _get_limit(path: str) -> int:
 async def lifespan(app: FastAPI):
     conn = get_conn()
     create_tables(conn)
+    close_interrupted_runs(conn)
     queue = ApprovalQueue(conn)
     token = queue.issue_token()
     set_human_token(token)
@@ -150,6 +154,7 @@ app.include_router(planner_router, prefix="/api")
 app.include_router(findings_router, prefix="/api")
 app.include_router(evidence_router, prefix="/api")
 app.include_router(debate_router, prefix="/api")
+app.include_router(assist_router, prefix="/api")
 app.include_router(imports_router, prefix="/api")
 app.include_router(approvals_router, prefix="/api")
 app.include_router(audit_router, prefix="/api")

@@ -94,12 +94,17 @@ def _check_asset(finding: dict, inventory: List[Dict[str, Any]]) -> Optional[str
 
 
 def _json_string_values(content: str) -> str:
-    """All string values of a JSON document, separated by NUL so a match cannot
-    span two different values. Returns an empty string for non JSON content."""
+    """All string values of a JSON or JSON lines document, separated by NUL so a
+    match cannot span two values. Returns an empty string for other content."""
     try:
         data = json.loads(content)
     except ValueError:
-        return ""
+        data = []
+        for line in content.splitlines():
+            try:
+                data.append(json.loads(line))
+            except ValueError:
+                continue  # a scan stopped at its limit can leave a cut off line
     found: List[str] = []
 
     def walk(node: Any) -> None:
@@ -153,6 +158,15 @@ def _check_evidence(
             return "evidence excerpt not found in raw output", content
 
     return None, content
+
+
+def evidence_problem(conn: sqlite3.Connection, finding: dict) -> Optional[str]:
+    """Why this evidence cannot be trusted, or None. For evidence added later."""
+    for ev in finding.get("evidence", []):
+        reason, _ = _check_evidence(conn, finding, ev)
+        if reason is not None:
+            return reason
+    return None
 
 
 def _check_cwe(finding: dict) -> Optional[str]:

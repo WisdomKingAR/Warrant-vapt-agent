@@ -84,6 +84,8 @@ Base path /api. JSON in and out. DECISION. There is no login in this build (docs
 | GET /api/findings | List findings | query: runId, severity, status, tool | findings sorted by priority |
 | GET /api/findings/{findingId} | One finding | none | finding |
 | GET /api/evidence/{evidenceId} | Evidence with raw reference | none | excerpt, rawRef, sha256, source tool |
+| POST /api/findings/{findingId}/explain | AI written explanation, changes nothing | none | explanation, fix, model, mode. 503 when no model answers |
+| POST /api/assist/target | Suggest targets and tools from a sentence, registers nothing | sentence | targets, tools, model. 503 when no model answers |
 | PATCH /api/findings/{findingId} | Analyst override of severity or status | field, value, reason | updated finding, audit entry id |
 | GET /api/approvals | Held actions | query: status | approvals |
 | GET /api/audit | Audit trail | query: runId, cursor | entries |

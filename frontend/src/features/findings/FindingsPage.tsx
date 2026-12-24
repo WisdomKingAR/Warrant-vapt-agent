@@ -1,92 +1,103 @@
 "use client";
-import React, { useState, useEffect, useCallback } from "react";
-import { Badge } from "@/shared/ui/Badge";
+import React, { useRef, useState } from "react";
+import Link from "next/link";
+import { useRun } from "@/app/providers";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Banner } from "@/shared/ui/Banner";
-import { getFinding, getFindings } from "./api";
-import { EvidenceDrawer } from "./EvidenceDrawer";
-import type { Finding } from "./types";
+import { EvidencePanel } from "./EvidencePanel";
+import { FindingsList } from "./FindingsList";
+import { SeverityBar } from "./SeverityBar";
+import { useFindings } from "./useFindings";
 
-const SEVERITIES = ["", "info", "low", "medium", "high", "critical"];
-const STATUSES = ["", "suspected", "confirmed", "rejected"];
+const SEVERITIES = ["info", "low", "medium", "high", "critical"];
+const STATUSES = ["suspected", "confirmed", "rejected"];
 
 export function FindingsPage() {
-  const [findings, setFindings] = useState<Finding[]>([]);
-  const [selected, setSelected] = useState<Finding | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const { runId, restored } = useRun();
+  const [showAll, setShowAll] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const panel = useRef<HTMLElement>(null);
   const [severity, setSeverity] = useState("");
   const [statusF, setStatusF] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    try {
-      const r = await getFindings({ severity: severity || undefined });
-      setFindings(r.findings);
-      setError(null);
-    } catch (e) { setError(`Could not load findings. ${String(e)}`); }
-    finally { setLoading(false); }
-  }, [severity]);
-
-  useEffect(() => { void load(); const t = setInterval(() => void load(), 5000); return () => clearInterval(t); }, [load]);
-
-  async function openDrawer(f: Finding) {
-    try {
-      const full = await getFinding(f.findingId);
-      setSelected(full); setDrawerOpen(true); setError(null);
-    } catch (e) { setError(`Could not open finding evidence. ${String(e)}`); }
-  }
+  const noRun = restored && !showAll && !runId;
+  const { findings, loading, error, disconnected } = useFindings(
+    restored && !noRun, showAll ? null : runId, severity,
+  );
 
   const visible = statusF ? findings.filter(f => f.status === statusF) : findings;
+  const filtered = Boolean(severity || statusF);
+  // The first finding opens by itself and stays open when newer ones arrive.
+  const selectedId = visible.some(f => f.findingId === picked) ? picked : visible[0]?.findingId ?? null;
+  if (selectedId && selectedId !== picked) setPicked(selectedId);
+  const unverified = visible.length > 0 && visible.every(f => f.status === "suspected");
+  const noun = visible.length === 1 ? "finding" : "findings";
+
+  function select(id: string) {
+    setPicked(id);
+    panel.current?.scrollIntoView({ block: "nearest" });
+  }
+
+  function content() {
+    if (noRun) return (
+      <div className="narrow">
+        <EmptyState message="No run yet" detail="Start a scan to see its findings here." />
+        <Link href="/run" className="button-link">Go to Scan</Link>
+      </div>
+    );
+    if (loading) return <EmptyState message="Loading findings" />;
+    if (error && findings.length === 0) return <EmptyState message="Findings unavailable" />;
+    if (visible.length === 0) return (
+      <div className="narrow">
+        <EmptyState
+          message={filtered ? "No findings match these filters" : "No findings yet"}
+          detail={filtered ? "Try another severity or status." : "Run a scan, or wait for the current scan to report."}
+        />
+        <Link href="/run" className="button-link">Go to Scan</Link>
+      </div>
+    );
+    return (
+      <>
+        <SeverityBar findings={visible} />
+        <div className="cols">
+          <FindingsList findings={visible} selectedId={selectedId} onSelect={select} />
+          <aside ref={panel} aria-label="Evidence">{selectedId && <EvidencePanel key={selectedId} findingId={selectedId} />}</aside>
+        </div>
+      </>
+    );
+  }
 
   return (
     <div>
-      <h1 className="screen-heading">Findings</h1>
-      {error && <div role="alert"><Banner variant="error" message={error} /></div>}
+      <div className="page-head">
+        <div>
+          <h1>{visible.length ? `${visible.length} ${noun}${unverified ? " to check" : ""}` : "Findings"}</h1>
+          <p className="muted">Suspected means a tool reported it and nobody has verified it. Confirmed means an analyst marked it as true.</p>
+        </div>
+        <Link href="/report" className="button-link primary">Continue to report</Link>
+      </div>
+      {error && <div role="alert"><Banner variant={disconnected ? "disconnected" : "error"} message={error} /></div>}
 
       <div className="toolbar" style={{ marginBottom: "var(--space-4)" }}>
         <label>Severity
-        <select aria-label="Filter by severity" value={severity} onChange={e => setSeverity(e.target.value)} className="select-control">
-          <option value="">All severities</option>
-          {SEVERITIES.filter(Boolean).map(s => <option key={s}>{s}</option>)}
-        </select>
+          <select value={severity} onChange={e => setSeverity(e.target.value)} className="select-control">
+            <option value="">All severities</option>
+            {SEVERITIES.map(s => <option key={s}>{s}</option>)}
+          </select>
         </label>
         <label>Status
-        <select aria-label="Filter by status" value={statusF} onChange={e => setStatusF(e.target.value)} className="select-control">
-          <option value="">All statuses</option>
-          {STATUSES.filter(Boolean).map(s => <option key={s}>{s}</option>)}
-        </select>
+          <select value={statusF} onChange={e => setStatusF(e.target.value)} className="select-control">
+            <option value="">All statuses</option>
+            {STATUSES.map(s => <option key={s}>{s}</option>)}
+          </select>
+        </label>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)", minHeight: 40 }}>
+          <input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} />
+          Show all runs
         </label>
       </div>
 
-      {loading ? <EmptyState message="Loading findings" detail="Refreshing the finding list." /> : visible.length === 0 ? <EmptyState message="No findings match these filters" detail="Try another severity or status, or check again after a run." /> : (
-        <div className="table-wrap">
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-sm)" }}>
-          <thead>
-            <tr style={{ borderBottom: "1px solid var(--color-border)", textAlign: "left" }}>
-              <th scope="col" style={{ padding: "var(--space-2)" }}>ID</th>
-              <th scope="col" style={{ padding: "var(--space-2)" }}>Title</th>
-              <th scope="col" style={{ padding: "var(--space-2)" }}>Asset</th>
-              <th scope="col" style={{ padding: "var(--space-2)" }}>Severity</th>
-              <th scope="col" style={{ padding: "var(--space-2)" }}>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map(f => (
-              <tr key={f.findingId} style={{ borderBottom: "1px solid var(--color-border)", color: f.status === "rejected" ? "var(--color-bad)" : "inherit" }}>
-                <td style={{ padding: "var(--space-2)", fontFamily: "var(--font-mono)" }}>{f.findingId}</td>
-                <td style={{ padding: "var(--space-2)" }}><button type="button" onClick={() => openDrawer(f)} aria-label={`Open ${f.title}`} style={{ border: 0, color: "var(--color-accent)", background: "transparent", cursor: "pointer", textAlign: "left", padding: 0 }}>{f.title}</button></td>
-                <td style={{ padding: "var(--space-2)", fontFamily: "var(--font-mono)" }}>{f.assetHost}{f.assetPort ? `:${f.assetPort}` : ""}</td>
-                <td style={{ padding: "var(--space-2)" }}><Badge kind="severity" value={f.severity} /></td>
-                <td style={{ padding: "var(--space-2)" }}><Badge kind="status" value={f.status} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-      )}
-      <EvidenceDrawer finding={selected} open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      {!showAll && runId && <p className="muted small">Showing run {runId}.</p>}
+      {content()}
     </div>
   );
 }
-

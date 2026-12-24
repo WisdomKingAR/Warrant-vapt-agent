@@ -11,7 +11,7 @@ import socket
 import sqlite3
 import threading
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
@@ -24,6 +24,7 @@ from app.features.runs.loop import run_loop
 from app.features.runs.service import create_run
 from app.features.scope.service import check_target, register_scope
 from app.shared.db import connect, create_tables
+from app.shared.hashing import sha256_hex
 
 
 @pytest.fixture()
@@ -122,7 +123,7 @@ def test_nmap_arguments():
     from app.features.adapters.nmap.profiles import build_args
     from app.features.adapters.nmap.runner import _ports_argument
 
-    assert build_args("nmapServiceDetect", "3001") == ["-sV", "-p", "3001", "-oX"]
+    assert build_args("nmapServiceDetect", "3001") == ["-sT", "-sV", "-Pn", "-p", "3001", "-oX"]
     assert build_args("nmapDiscovery", None) == ["-sT", "-Pn", "-F", "-oX"]
     assert build_args("nmapDiscovery", "80,443") == ["-sT", "-Pn", "-p", "80,443", "-oX"]
     assert _ports_argument({"ports": "80, 443"}, None) == "80,443"
@@ -141,16 +142,16 @@ def test_nmap_receives_a_bare_host_and_the_port(tmp_path):
 
     action = {"actionId": "A-1", "runId": "R-1", "tool": "nmap", "mode": "LIVE",
               "target": "http://localhost:3001/", "profile": "nmapServiceDetect", "parameters": {}}
-    with patch.object(runner, "_nmap_available", return_value=True), \
-            patch.object(runner.subprocess, "run", side_effect=fake_run):
+    with patch.object(runner, "run_tool", side_effect=lambda service, args, **kw: fake_run(args)):
         runner.run_nmap_subprocess(action, tmp_path)
     assert seen["args"][-1] == "localhost"
     assert "-p" in seen["args"] and seen["args"][seen["args"].index("-p") + 1] == "3001"
 
 
-@pytest.mark.skipif(os.getenv("WARRANT_LIVE_TESTS") != "1" or shutil.which("nmap") is None,
-                    reason="opt in: WARRANT_LIVE_TESTS=1 and nmap on PATH")
-def test_real_nmap_finds_a_local_web_port(tmp_path):
+@pytest.mark.skipif(os.getenv("WARRANT_LIVE_TESTS") != "1" or shutil.which("docker") is None,
+                    reason="opt in: WARRANT_LIVE_TESTS=1 and Docker running")
+def test_real_nmap_finds_a_local_web_port(tmp_path, monkeypatch):
+    monkeypatch.setenv("WARRANT_DOCKER", "docker")
     from app.features.adapters.nmap.runner import run_nmap_subprocess
 
     from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -242,10 +243,14 @@ def test_every_gateway_profile_exists_in_its_adapter():
     approved active scan failed with 'unknown profile'."""
     from app.features.adapters.nikto.profiles import PROFILES as nikto_profiles
     from app.features.adapters.nmap.profiles import PROFILES as nmap_profiles
+    from app.features.adapters.nuclei.profiles import PROFILES as nuclei_profiles
+    from app.features.adapters.testssl.profiles import PROFILES as testssl_profiles
+    from app.features.adapters.whatweb.profiles import PROFILES as whatweb_profiles
     from app.features.adapters.zap.profiles import PROFILES as zap_profiles
     from app.features.gateway.service import PROFILES as gate_profiles
 
-    adapter_profiles = {"nmap": nmap_profiles, "zap": zap_profiles, "nikto": nikto_profiles}
+    adapter_profiles = {"nmap": nmap_profiles, "zap": zap_profiles, "nikto": nikto_profiles,
+                        "whatweb": whatweb_profiles, "testssl": testssl_profiles, "nuclei": nuclei_profiles}
     for tool, names in gate_profiles.items():
         for name in names:
             assert name in adapter_profiles[tool], f"{tool} adapter lacks profile {name}"
@@ -331,7 +336,9 @@ def test_run_records_why_the_planner_failed(conn):
     scope = _scope(conn, ["192.168.1.1"], tools=["nmap"])
     run = create_run(conn, scopeId=scope["scopeId"], request="t", mode="REPLAY")
     sink = type("S", (), {"events": [], "emit": lambda self, e: self.events.append(e)})()
-    with patch("app.features.runs.loop.get_next_proposal", side_effect=RuntimeError("REPLAY cache miss")):
+    # Patch the globals of the function under test. Another test reloads app modules.
+    failing = MagicMock(side_effect=RuntimeError("REPLAY cache miss"))
+    with patch.dict(run_loop.__globals__, {"get_next_proposal": failing}):
         reason = run_loop(conn, run["runId"], scope["scopeId"], _gate(conn, scope),
                           ApprovalQueue(conn), {}, sink=sink)
     assert reason == "errorThreshold"
@@ -362,3 +369,153 @@ def test_error_replies_carry_cors_headers():
     finally:
         main._LIMITS_BY_PREFIX["/api/integrations"] = 120
         main.app.router.routes.pop()
+
+
+def test_zap_that_cannot_reach_the_target_fails_instead_of_reporting_nothing(tmp_path, monkeypatch):
+    from app.features.adapters.zap.runner import run_zap_scan
+
+    class Unreachable(_FakeZapClient):
+        def get(self, path, params=None):
+            if path.endswith("/accessUrl/"):
+                raise httpx.HTTPStatusError(
+                    "500", request=httpx.Request("GET", "http://x"), response=httpx.Response(500))
+            return super().get(path, params)
+
+    monkeypatch.setenv("ZAP_BASE_URL", "http://localhost:8090")
+    monkeypatch.setenv("RUN_OUTPUT_DIR", str(tmp_path))
+    monkeypatch.setattr(httpx, "Client", Unreachable)
+    result = run_zap_scan({"actionId": "A-4", "runId": "R-4", "tool": "zap", "mode": "LIVE",
+                           "target": "localhost:3001", "profile": "zapBaseline"})
+    assert result["status"] == "failed"
+    assert "could not reach" in result["error"]
+
+
+def test_real_zap_alerts_become_one_finding_per_rule():
+    """Captured 23 Dec 2026 from the project's own Juice Shop, then trimmed."""
+    from app.features.adapters.zap.parser import parse_zap_alerts
+
+    raw = (Path(__file__).resolve().parents[3] / "fixtures" / "zap_real_juiceshop.json").read_text(
+        encoding="utf-8")
+    findings = parse_zap_alerts(raw, "R-5", "ref", "s")
+
+    keys = [(f["sources"][0]["ruleId"], f["title"].split(" (")[0]) for f in findings]
+    assert len(keys) == len(set(keys)) and len(findings) < len(json.loads(raw))
+    repeated = next(f for f in findings if " pages)" in f["title"])
+    assert "Pages: http://localhost:3001" in repeated["description"]
+
+
+def test_zap_cweid_minus_one_means_no_cwe():
+    from app.features.adapters.zap.parser import parse_zap_alerts
+
+    alert = dict(_FakeZapClient.ALERT, cweid="-1")
+    assert parse_zap_alerts(json.dumps([alert]), "R-6", "ref", "s")[0]["cwe"] == []
+
+
+def test_nmap_port_table_guess_is_not_reported_as_the_service():
+    from app.features.adapters.nmap.parser import parse_nmap_xml
+
+    xml = ('<nmaprun><host><status state="up"/><address addr="127.0.0.1" addrtype="ipv4"/><ports>'
+           '<port protocol="tcp" portid="3001"><state state="open"/>'
+           '<service name="nessus" method="table" servicefp="%r(GetRequest,&quot;HTTP/1\\.1\\x20200&quot;)"/></port>'
+           '<port protocol="tcp" portid="5000"><state state="open"/>'
+           '<service name="upnp" method="table"/></port></ports></host></nmaprun>')
+    seen = [f["observation"] for f in parse_nmap_xml(xml, "R-7", "ref", "s")]
+    assert seen == ["port 3001/tcp open service http",
+                    "port 5000/tcp open service upnp (guessed from port number)"]
+
+
+def test_nmap_reports_the_host_name_the_analyst_typed():
+    from app.features.adapters.nmap.parser import parse_nmap_xml
+
+    xml = ('<nmaprun><host><status state="up"/><address addr="127.0.0.1" addrtype="ipv4"/>'
+           '<hostnames><hostname name="localhost" type="user"/></hostnames><ports>'
+           '<port protocol="tcp" portid="3001"><state state="open"/><service name="http" method="probed"/>'
+           '</port></ports></host></nmaprun>')
+    finding = parse_nmap_xml(xml, "R-8", "ref", "s")[0]
+    assert finding["asset"]["host"] == "localhost"
+    assert finding["evidence"][0]["excerpt"] in xml
+
+
+def test_the_same_finding_from_a_second_scan_is_stored_once(conn, tmp_path):
+    from app.features.runs.ingest import store_adapter_findings
+
+    scope = _scope(conn, ["http://localhost:3001"], tools=["zap"])
+    raw = tmp_path / "zap.json"
+    raw.write_text("evidence-text", encoding="utf-8")
+
+    def finding(title):
+        return {"runId": "R-9", "title": title, "severity": "medium", "observation": "evidence-text",
+                "asset": {"host": "localhost", "port": 3001, "protocol": "tcp"},
+                "sources": [{"tool": "zap", "ruleId": "10038-1", "mode": "LIVE", "toolSeverity": "medium"}],
+                "evidence": [{"tool": "zap", "runId": "R-9", "rawRef": str(raw), "excerpt": "evidence-text",
+                              "capturedAt": "2026-01-01T00:00:00Z",
+                              "sha256": sha256_hex("evidence-text")}]}
+
+    store_adapter_findings(conn, "R-9", scope["scopeId"], [finding("CSP missing (3 pages)")])
+    store_adapter_findings(conn, "R-9", scope["scopeId"], [finding("CSP missing (9 pages)")])
+    assert conn.execute("SELECT COUNT(*) FROM findings").fetchone()[0] == 1
+
+
+def test_rules_check_a_web_port_nmap_found_on_a_typed_host(conn, tmp_path):
+    """Real gate, no patching. The URL built from Nmap output must not be refused as tainted."""
+    from app.features.adapters.nmap.parser import parse_nmap_xml
+
+    scope = _scope(conn, ["localhost"], tools=["nmap", "zap"])
+    run = create_run(conn, scopeId=scope["scopeId"], request="t", mode="REPLAY")
+    xml = ('<nmaprun><host><status state="up"/><address addr="127.0.0.1" addrtype="ipv4"/>'
+           '<hostnames><hostname name="localhost" type="user"/></hostnames><ports>'
+           '<port protocol="tcp" portid="9443"><state state="open"/>'
+           '<service name="http" tunnel="ssl" method="probed"/></port></ports></host></nmaprun>')
+    raw = tmp_path / "nmap.xml"
+    raw.write_text(xml, encoding="utf-8")
+    taints = TaintMarker()
+    adapters = {"nmap": lambda a: {"status": "done",
+                                   "findings": parse_nmap_xml(xml, a["runId"], str(raw), sha256_hex(xml))},
+                "zap": lambda a: {"status": "done", "findings": []}}
+    queue = ApprovalQueue(conn)
+    queue.issue_token()
+
+    reason = run_loop(conn, run["runId"], scope["scopeId"],
+                      ActionGate(conn, scope_id=scope["scopeId"], taints=taints), queue, adapters)
+
+    rows = conn.execute("SELECT profile, target, status FROM actions ORDER BY rowid").fetchall()
+    assert [tuple(r) for r in rows][:2] == [("nmapServiceDetect", "localhost", "done"),
+                                            ("zapBaseline", "https://localhost:9443", "done")]
+    assert reason == "awaitingApproval"
+
+
+class _ZapWithMessages(_FakeZapClient):
+    ALERT = dict(_FakeZapClient.ALERT, evidence="", messageId="6")
+
+    def get(self, path, params=None):
+        if path.endswith("/core/view/message/"):
+            return _Resp({"message": {
+                "requestHeader": "GET http://localhost:3001/ HTTP/1.1\r\nhost: localhost:3001\r\n"
+                                 "cookie: session=s3cret\r\n\r\n",
+                "responseHeader": "HTTP/1.1 200 OK\r\nSet-Cookie: token=s3cret; Path=/\r\n"
+                                  "X-Frame-Options: SAMEORIGIN\r\n\r\n",
+                "responseBody": "<html></html>"}})
+        return super().get(path, params)
+
+
+def test_zap_evidence_is_the_request_and_response_that_triggered_the_alert(conn, tmp_path, monkeypatch):
+    from app.features.adapters.zap.runner import run_zap_scan
+    from app.features.findings import api as findings_api
+
+    monkeypatch.setenv("ZAP_BASE_URL", "http://localhost:8090")
+    monkeypatch.setenv("RUN_OUTPUT_DIR", str(tmp_path))
+    monkeypatch.setattr(httpx, "Client", _ZapWithMessages)
+    result = run_zap_scan({"actionId": "A-9", "runId": "R-9", "tool": "zap", "mode": "LIVE",
+                           "target": "http://localhost:3001", "profile": "zapBaseline", "parameters": {}})
+
+    finding = result["findings"][0]
+    excerpts = [e["excerpt"] for e in finding["evidence"]]
+    assert excerpts[0] == "GET http://localhost:3001/ HTTP/1.1"
+    assert excerpts[1].startswith("HTTP/1.1 200 OK") and "X-Frame-Options" in excerpts[1]
+    assert len(excerpts) == 2  # an absent header has no matched text to quote
+
+    stored = findings_api.store_finding(conn, finding)
+    check = evidence_svc.check_finding(conn, stored["findingId"],
+                                       inventory=[{"host": "localhost", "port": 3001}])
+    assert check["passed"], check
+    assert "s3cret" not in Path(result["rawFilePath"]).read_text(encoding="utf-8")

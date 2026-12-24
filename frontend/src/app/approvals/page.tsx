@@ -1,7 +1,2 @@
-"use client";
-import { ApprovalsPage } from "@/features/approvals";
-import { ApprovalProvider } from "@/features/approvals";
-export default function Page() {
-  return <ApprovalProvider><ApprovalsPage /></ApprovalProvider>;
-}
-
+import { redirect } from "next/navigation";
+export default function Page() { redirect("/run"); }

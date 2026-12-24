@@ -57,4 +57,5 @@ class DebateResult(BaseModel):
     final: FinalResult
     # Label required by AGENTS.md: every run result must state LIVE or REPLAY.
     mode: Literal["LIVE", "REPLAY"] = "REPLAY"
+    sameModel: bool = False
 

@@ -5,9 +5,8 @@ dicts matching FindingIn from features/findings/schemas.py.
 
 Severity mapping from ZAP riskcode (0=informational, 1=low, 2=medium, 3=high)
 to Warrant severity (info/low/medium/high). Confidence 4=confirmed.
-Evidence excerpt is the ZAP 'evidence' field (verbatim from response).
-If evidence is empty the excerpt falls back to the alert name so rule 1 of the
-evidence checker does not hard-fail — the runner logs a warning in that case.
+Evidence is the request line, the response headers and the matched text (see
+proof.py). A recording without them quotes the match, else the alert name.
 """
 
 import json
@@ -52,6 +51,20 @@ def _normalize_api_alert(alert: Dict[str, Any]) -> Dict[str, Any]:
     return a
 
 
+def _quotes(alert: Dict[str, Any], matched: str, fallback: str) -> List[str]:
+    """What to quote: the request, the response head, and the matched text.
+
+    A missing header has no matched text, so the response itself is the proof.
+    Older recordings have neither, and quote the match or the alert name.
+    """
+    request = str(alert.get("requestLine") or "")[:1000]
+    response = str(alert.get("responseHeader") or "")[:1000]
+    quotes = [text for text in (request, response) if text]
+    if matched and matched[:1000] not in response:
+        quotes.append(matched[:1000])
+    return quotes or [fallback[:1000]]
+
+
 def parse_zap_alerts(
     raw_json: str,
     run_id: str,
@@ -80,6 +93,7 @@ def parse_zap_alerts(
         raise ValueError("ZAP JSON must be a list of alert objects")
 
     findings = []
+    pages: Dict[tuple, list] = {}  # one finding per rule, ZAP lists it per page
     for alert in alerts:
         if not isinstance(alert, dict):
             continue
@@ -95,7 +109,8 @@ def parse_zap_alerts(
             confidence = 0
 
         cwe_raw = alert.get("cweid", "")
-        cwe_list = [f"CWE-{cwe_raw}"] if cwe_raw and cwe_raw not in ("0", "", None) else []
+        # ZAP writes -1 or 0 when a rule has no CWE.
+        cwe_list = [f"CWE-{cwe_raw}"] if str(cwe_raw).isdigit() and int(cwe_raw) > 0 else []
 
         uri = alert.get("uri", "")
         param = alert.get("param", "")
@@ -119,6 +134,12 @@ def parse_zap_alerts(
             asset["parameter"] = param
         excerpt = excerpt[:1000]  # schema cap. A prefix is still verbatim raw output.
 
+        key = (alert.get("alertRef"), alert.get("name") or alert.get("alert"), host, port)
+        if key in pages:
+            pages[key].append(uri)
+            continue
+        pages[key] = [uri]
+
         finding: Dict[str, Any] = {
             "runId": run_id,
             "title": (alert.get("name") or alert.get("alert", "ZAP alert"))[:200],
@@ -136,15 +157,22 @@ def parse_zap_alerts(
                 "tool": "zap",
                 "runId": run_id,
                 "rawRef": raw_ref,
-                "excerpt": excerpt,
+                "excerpt": quote,
                 "capturedAt": "",  # filled by runner
                 "sha256": sha256,
-            }],
+            } for quote in _quotes(alert, evidence_text, excerpt)],
             "cwe": cwe_list,
             "cve": [],
             "status": "suspected",
         }
         findings.append(finding)
+
+    for finding, uris in zip(findings, pages.values()):
+        uris = list(dict.fromkeys(uris))
+        if len(uris) > 1:
+            finding["title"] = f"{finding['title'][:170]} ({len(uris)} pages)"
+            listed = ", ".join(uris[:10])[:700]
+            finding["description"] = f"{finding['description'][:1200]} Pages: {listed}"
 
     return findings
 

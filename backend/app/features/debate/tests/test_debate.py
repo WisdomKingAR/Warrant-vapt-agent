@@ -77,3 +77,22 @@ def test_debate_result_mode_literal():
     )
     assert result.mode == "REPLAY"
 
+
+
+def test_debate_says_when_one_model_argued_both_sides(monkeypatch):
+    from app.features.debate import service
+    from app.features.debate.schemas import DebateFinding
+
+    class Record:
+        label = "LIVE"
+
+        def __init__(self, model):
+            self.model = model
+
+    item = DebateFinding(findingId="F-1", title="t", severity="high", description="", assetHost="h",
+                         assetUrl="", observation="o", evidenceExcerpts=["x"], evidenceIds=["E-1"])
+    for models, expected in ((["a", "a", "a"], True), (["a", "b", "a"], False)):
+        queue = iter(models)
+        monkeypatch.setattr(service, "call_llm", lambda **_k: ({}, Record(next(queue))))
+        result = service.debate_finding(item)
+        assert result.sameModel is expected and result.mode == "LIVE"

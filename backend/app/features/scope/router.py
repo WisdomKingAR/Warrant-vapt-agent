@@ -32,6 +32,17 @@ _SCOPE_ACTOR = "analyst"
 async def create_scope(body: RegisterScopeRequest) -> dict:
     conn = get_conn()
     try:
+        # Runs re-read the single scope row at every step, so changing it now
+        # would point an active scan at the new target.
+        busy = conn.execute(
+            "SELECT runId FROM runs WHERE status IN ('running', 'held') LIMIT 1"
+        ).fetchone()
+        if busy:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"error": "scanActive", "message":
+                        f"Scan {busy['runId']} is still active. Stop it on the Scan step first."},
+            )
         try:
             result = register_scope(
                 conn,

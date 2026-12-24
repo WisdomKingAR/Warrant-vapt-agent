@@ -23,7 +23,7 @@ All hex values are DECISION drafts. Contrast ratios were computed with the WCAG 
 | Token | Value | Use |
 |---|---|---|
 | bg | #FFFFFF | Page background |
-| surface | #F6F7F9 | Cards, table header, drawer |
+| surface | #F6F7F9 | Cards, code blocks |
 | border | #D9DDE3 | Hairline borders |
 | text | #111827 | Primary text |
 | textMuted | #4B5563 | Secondary text |
@@ -52,7 +52,7 @@ Badge and banner backgrounds use these tint tokens, with the full strength colou
 | orangeBg | #FFEDD5 | sevHigh |
 | badBg | #FEE2E2 | bad, sevCritical |
 | borderStrong | #6B7280 | Borders of inputs, buttons and other controls, which need 3:1 against the page |
-| scrim | rgba(17, 24, 39, 0.4) | Overlay behind the evidence drawer |
+| scrim | rgba(17, 24, 39, 0.4) | Reserved, no overlay is used now |
 
 The plain border token is for decorative hairlines between rows and cards only. It is too light to mark the edge of a control.
 
@@ -63,7 +63,7 @@ The plain border token is for decorative hairlines between rows and cards only. 
 | fontSans | system sans serif stack |
 | fontMono | system monospace stack, used for evidence, ids, hashes, commands |
 | sizeSm | 13px |
-| sizeBase | 15px |
+| sizeBase | 16px |
 | sizeLg | 18px |
 | sizeXl | 24px |
 | size2xl | 32px |
@@ -115,14 +115,16 @@ Every token above becomes a CSS variable by prefixing its category and convertin
 
 ### 2.7 Elevation
 
-None. Hierarchy comes from borders, surface fill and type weight, never shadows. The drawer sits above the page with a border and the scrim token behind it.
+None. Hierarchy comes from borders, surface fill and type weight, never shadows. Nothing floats above the page.
 
 ## 3. Layout
 
-1. Top bar with the product name and five tabs: Scope, Run, Findings, Approvals, Report. A held action count appears on the Approvals tab.
-2. Content width up to 1200px, centered, with 24px side padding.
-3. Two column layouts collapse to one column under 900px. The demo runs on a laptop, so mobile layouts are not a priority, but nothing may overflow horizontally.
-4. Tables are full width with a sticky header.
+DECISION, 17 Dec 2026, direction B.
+
+1. A side rail, 248px, filled with the text colour. It holds the product name, the four numbered steps and, at the bottom, the allowed target, its tools and the mode badge of the current run. Under 860px the rail becomes a band across the top.
+2. Content width up to 1120px with 48px padding, 16px on narrow screens.
+3. Two column layouts collapse to one column under 1100px. The demo runs on a laptop, so mobile layouts are not a priority, but nothing may overflow horizontally.
+4. Lists are full width inside their column.
 
 ## 4. Components
 
@@ -134,8 +136,9 @@ None. Hierarchy comes from borders, surface fill and type weight, never shadows.
 | Table | Surface header, hairline row separators, no zebra stripes, hover row light surface, clickable rows have a visible focus state. Numeric columns right aligned |
 | Badge | Pill free, radius 4, 12px text, uppercase for mode and gate, sentence case for status. Always text |
 | Card | Surface or white fill, 1px border, padding 16. No shadow |
-| Drawer | Slides in from the right without animation, 480px wide, close button and Escape to close. Holds the evidence view |
-| Banner | Full width strip under the top bar. Variants: info, held, error, disconnected. Text plus a link or action |
+| Evidence panel | Sits beside the findings list, below it on narrow screens. Holds the evidence view |
+| Document | 2px text colour border with a title bar filled in the text colour. Used for the permission request, the demo plan, the allowed summary and the report box |
+| Banner | Full width strip inside the content column. Variants: info, held, error, disconnected. Text plus a link or action |
 | Code block | Monospace, surface fill, border, horizontal scroll, copy button. Used for evidence excerpts |
 | Bar chart | One simple chart, severity distribution. Hand drawn SVG bars with text labels and counts, no chart library |
 | Empty state | One sentence and one action |
@@ -153,7 +156,7 @@ Props are drafts for the React components in `shared/ui`. All states listed must
 | Use when | Any action. One primary button per screen area |
 | Props | variant (primary, secondary, danger), size (md, sm), loading (boolean), disabled (boolean), onClick, children |
 | Variants | Primary for the main action. Secondary for supporting actions. Danger for reject and stop |
-| Sizes | md 36px high, sm 28px high |
+| Sizes | md at least 40px high, sm 28px high |
 | States | Default, hover, focus (ring), disabled, loading (label stays, small spinner, not clickable) |
 | Accessibility | Native button element. Enter and Space activate. Loading sets `aria-busy`. Disabled uses the disabled attribute |
 
@@ -185,14 +188,14 @@ Props are drafts for the React components in `shared/ui`. All states listed must
 | States | Default, hover row, focused row, selected row, loading (text), empty (EmptyState), error (Banner) |
 | Accessibility | Real table, header cells with scope, sortable headers are buttons with `aria-sort`, clickable rows are reachable by keyboard and open on Enter |
 
-**Drawer**
+**Evidence panel**
 
 | Item | Detail |
 |---|---|
 | Use when | Evidence detail for one finding |
-| Props | open, onClose, title, children |
-| States | Closed, open, loading content, error content |
-| Accessibility | role dialog with a label, focus moves in on open, trapped while open, Escape closes, focus returns to the opening row |
+| Props | findingId |
+| States | Loading, loaded, error |
+| Accessibility | Labelled complementary region, the list marks the open row with `aria-current` |
 
 **Banner**
 
@@ -211,30 +214,32 @@ Props are drafts for the React components in `shared/ui`. All states listed must
 | States | Default, copied (text change), long content scrolls horizontally |
 | Accessibility | Focusable when it scrolls, copy button has a text label |
 
-**TopNav**
+**SideRail**
 
 | Item | Detail |
 |---|---|
-| Use when | Switching between the five screens |
-| Props | items with label, href, optional count |
-| States | Default, hover, active page (text weight and an underline), focus |
-| Accessibility | nav element with a label, current page marked with `aria-current` |
+| Use when | Moving between the four steps |
+| Props | steps with label and href, footer |
+| States | Default, hover, current step, earlier step marked done, focus with a white ring |
+| Accessibility | nav element with a label, current step marked with `aria-current` |
 
 ### 4.2 Patterns
 
 1. Forms. Label above, helper text below, errors inline in text, submit button disabled and showing loading while a request runs. No toasts for validation. The reason field in Approvals is required and blocks both buttons while empty.
-2. Data display. A table opens a drawer. The drawer shows Observation, Evidence and AI inference as three headed blocks, in that order.
+2. Data display. A findings list with an evidence panel beside it. The first finding is open by default. The panel shows Observation, Evidence and AI inference as headed blocks, in that order.
 3. Feedback. Global conditions use a Banner. Field problems use inline text. There are no toasts and no modal dialogs. Confirmation of an approval is inline on the card.
-4. Navigation. Top tabs only. A held count on the Approvals tab. No sidebar, no breadcrumbs.
+4. Navigation. The side rail only. No breadcrumbs.
 5. Status in motion. A running step shows its status word and a small spinner. Nothing else animates.
 
 ## 5. Screens
+
+DECISION, 17 Dec 2026. Navigation is four numbered steps (Target, Scan, Findings, Report) after a start screen. The approval card sits inside Scan, so there is no Approvals tab and no held count on a tab.
 
 Behavior is in docs/09-ui-spec.md. Visual notes:
 
 1. Scope. Chat on the left at about 60 percent, scope panel on the right. Out of scope targets show a red DENY label and the reason.
 2. Run. Plan steps as a vertical list of cards. Each card has a header line (tool, profile, target), the reason in regular text, basedOn as small links, the gate badge and the status. Mode badges sit in the top right of the page and on each card.
-3. Findings. Chart above, filters in one row, table below. The evidence drawer separates Observation, Evidence and AI inference with headings. AI inference has a left border in the accent colour and the label AI inference.
+3. Findings. Filters in one row, then the severity bar, then the list with the evidence panel beside it. The panel separates Observation, Evidence and AI inference with headings. AI inference has a left border in the accent colour and the label AI inference.
 4. Approvals. A list of cards, one per held action, each with the reason it was held and two buttons with a required reason field. Largest buttons on the page, since this is the point of the demo.
 5. Report. Left: report preview. Right: audit trail with a verify button and a result line.
 
@@ -256,7 +261,7 @@ Behavior is in docs/09-ui-spec.md. Visual notes:
 1. Contrast meets AA for text and the focus ring, and 3 to 1 for control borders. Computed values are in section 2.5. Recheck on a real screen and a projector.
 2. Keyboard reaches everything. Visible focus on every control.
 3. Colour is never the only signal. Every colour has a label.
-4. Tables use real header cells. The drawer traps focus and returns it on close.
+4. Tables use real header cells. The findings list is reachable by keyboard.
 5. Live updates are announced with a polite live region, with a cap so it does not spam.
 6. No hover only information.
 
@@ -267,7 +272,7 @@ Do:
 1. Use only tokens from section 2.
 2. Keep the five screens plain and consistent.
 3. Show evidence as verbatim text in mono.
-4. Keep the Approvals controls on the Approvals screen only.
+4. Keep the approval controls inside the approvals feature only.
 
 Do not:
 
@@ -285,7 +290,7 @@ Run this against the finished UI, using the design system audit format. Fill the
 2. Search for spacing or size values outside the scale. Expected: zero.
 3. Search for font families other than the two tokens. Expected: zero.
 4. Check every shared component has every state listed in section 4.1.
-5. Check names match this file: Button, Input, Badge, Table, Drawer, Banner, CodeBlock, TopNav.
+5. Check names match this file: Button, Input, Badge, Banner, CodeBlock, SideRail.
 6. Check every use of colour has a text label beside it.
 7. Tab through every screen. Focus must be visible and in a sensible order.
 8. Turn on reduced motion in the operating system. Nothing may animate.
@@ -297,10 +302,9 @@ Run this against the finished UI, using the design system audit format. Fill the
 | Input | | | | |
 | Badge | | | | |
 | Table | | | | |
-| Drawer | | | | |
 | Banner | | | | |
 | CodeBlock | | | | |
-| TopNav | | | | |
+| SideRail | | | | |
 
 ## 9. Frontend session block
 
@@ -313,7 +317,7 @@ No shadows, gradients, animation, illustrations or chart libraries.
 Colour only for severity, status, gate and mode, always with a text label.
 Evidence is verbatim monospace text. AI inference is visibly separate and labelled.
 Mode badges (LIVE, IMPORT, REPLAY) are always visible.
-Approve and reject controls exist only on the Approvals screen.
+Approve and reject controls exist only in the approvals feature, shown inside the Scan step beside the held action.
 Radius 4px, borders 1px, spacing in 4px steps. Control borders use borderStrong.
 Colours come from CSS variables in tokens.css, never hex values in components.
 Visible focus on every control.

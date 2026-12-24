@@ -27,6 +27,8 @@ The six required sections come from the problem statement. Order is fixed.
 | 5 | Impact and remediation | Impact statement, remediation steps, references, taken from tool output where available | findings |
 | 6 | Limitations | Testing limits, assumptions, scan failures and timeouts, imports versus live runs, rejected finding count, analyst overrides, human approvals with timestamps, assessment timestamps | actions, approvals, audit |
 
+DECISION, 23 Dec 2026. When a model answers, section 1 carries its summary and section 5 its fix advice per finding, each labelled AI written with the model name. Finding ids that were not sent and CVE ids not in the scan results are removed. Without a model the report says so and is otherwise complete. A REPLAY run sends nothing to a model unless a recorded answer exists.
+
 Tool execution summary columns: tool, profile, mode (LIVE, IMPORT, REPLAY), start, duration, status, failure note.
 
 ## 3. Disclaimer text
@@ -101,3 +103,11 @@ OWASP: <category>   ATT&CK: <technique>   CSF 2.0: <subcategory>
 ## 8. Not implemented
 
 Template, renderer, severity chart and sample report are all unbuilt.
+
+## Changes on 23 Dec 2026
+
+1. Findings are listed worst first. Rejected findings are listed apart with the reason and counted nowhere.
+2. The report lists every step with its result and, for active checks, who approved it, when and why.
+3. Coverage warnings appear for steps that did not finish and for a target that stopped answering during a step.
+4. A Nikto file finding is rejected when the site returns the same page for a made up address.
+5. Rules listed in `features/findings/overlaps.py` become one finding with every source: wildcard CORS, missing content security policy, missing strict transport security, the recruiting header and robots.txt. Anything not listed stays separate. Evidence from the later tool is checked before it is added.

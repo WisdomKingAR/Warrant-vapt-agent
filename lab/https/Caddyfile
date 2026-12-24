@@ -1,0 +1,9 @@
+# Juice Shop over HTTPS with a throwaway self signed certificate, for testssl.sh.
+{
+	admin off
+}
+
+https://localhost:3443 {
+	tls internal
+	reverse_proxy juice-shop:3000
+}

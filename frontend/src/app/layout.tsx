@@ -1,19 +1,22 @@
 import type { Metadata } from "next";
 import "@/shared/styles/tokens.css";
 import "@/shared/styles/base.css";
+import "@/shared/styles/shell.css";
+import "@/shared/styles/screens.css";
 import { RunProvider } from "./providers";
-import { TopNav } from "@/shared/ui/TopNav";
+import { SideRail } from "@/shared/ui/SideRail";
+import { WarrantCard } from "@/features/scope-chat";
+import { ApprovalProvider } from "@/features/approvals";
 
 export const metadata: Metadata = {
   title: "Warrant",
-  description: "Analyst-led AI VAPT agent. No scan without authority.",
+  description: "AI security scanner that you control. No scan without authority.",
 };
 
-const NAV_LINKS = [
-  { label: "Scope", href: "/scope" },
-  { label: "Run", href: "/run" },
+const STEPS = [
+  { label: "Target", href: "/scope" },
+  { label: "Scan", href: "/run" },
   { label: "Findings", href: "/findings" },
-  { label: "Approvals", href: "/approvals" },
   { label: "Report", href: "/report" },
 ];
 
@@ -22,8 +25,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body suppressHydrationWarning>
         <RunProvider>
-          <TopNav links={NAV_LINKS} />
-          <main style={{ padding: "var(--space-5)" }}>{children}</main>
+          <ApprovalProvider>
+            <div className="app">
+              <SideRail steps={STEPS} footer={<WarrantCard />} />
+              <main>{children}</main>
+            </div>
+          </ApprovalProvider>
         </RunProvider>
       </body>
     </html>

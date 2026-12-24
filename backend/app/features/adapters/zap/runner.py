@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from app.features.adapters.zap.parser import parse_zap_alerts
+from app.features.adapters.zap.proof import attach_messages
 from app.features.adapters.zap.profiles import (
     PROFILES,
     TIMEOUT_SECONDS,
@@ -127,9 +128,22 @@ def _live_zap(base_url: str, api_key: str, profile: str, target: str,
 
     try:
         with httpx.Client(base_url=base_url, headers=headers, timeout=TIMEOUT_SECONDS) as client:
+            # A clean session, so alerts from earlier scans are not reported again.
+            client.get("/JSON/core/action/newSession/",
+                       params={"overwrite": "true"}).raise_for_status()
+
+            # An unreachable target must fail, not look like a clean result.
+            try:
+                client.get("/JSON/core/action/accessUrl/",
+                           params={"url": target}).raise_for_status()
+            except httpx.HTTPStatusError:
+                return {"status": "failed", "error": f"ZAP could not reach {target}",
+                        "rawFilePath": None, "sha256": None, "findings": []}
+
             # Start spider to discover pages.
             resp = client.get("/JSON/spider/action/scan/",
-                              params={"url": target, "recurse": "true"})
+                              params={"url": target, "recurse": "true",
+                                      "maxChildren": "10"})
             resp.raise_for_status()
             spider_id = resp.json().get("scan", "0")
 
@@ -163,9 +177,10 @@ def _live_zap(base_url: str, api_key: str, profile: str, target: str,
                 time.sleep(POLL_INTERVAL)
 
             alerts_resp = client.get("/JSON/alert/view/alerts/",
-                                     params={"baseurl": target, "start": "0", "count": "500"})
+                                     params={"baseurl": target, "start": "0", "count": "5000"})
             alerts_resp.raise_for_status()
             alerts = alerts_resp.json().get("alerts", [])
+            attach_messages(client, alerts)
 
     except httpx.TimeoutException:
         return {"status": "timedOut", "error": f"ZAP request timed out after {TIMEOUT_SECONDS}s",

@@ -1,7 +1,11 @@
+# Images are pinned by digest. Versions are recorded in docs/03-tech-stack.md.
 services:
   zap:
-    image: ghcr.io/zaproxy/zaproxy:stable
+    image: ghcr.io/zaproxy/zaproxy:stable@sha256:030d3df57735dacbb83464854758e674dd9ad01d79d12a129a8e58b1fd384238
     network_mode: "host"
+    environment:
+      # Without this ZAP cannot reach localhost targets on Docker Desktop.
+      JAVA_TOOL_OPTIONS: "-Djava.net.preferIPv4Stack=true"
     command: zap.sh -daemon -host 0.0.0.0 -port 8090 -config api.key=${ZAP_API_KEY:-changeme}
     volumes:
       - zap_home:/zap/.ZAP
@@ -14,23 +18,54 @@ services:
       start_period: 90s
 
   nmap:
-    image: instrumentisto/nmap:latest
+    image: instrumentisto/nmap:latest@sha256:96f6ed194519b62421a1a1c57809e65a7f94d2aa1c8c25676f247e5e148c0827
     network_mode: "host"
     profiles:
       - tools
 
   nikto:
-    image: docker.io/sullo/nikto:latest
+    image: ghcr.io/sullo/nikto:latest@sha256:0bb37022ebfadc38d6a9a2755c03bfd1f9e079e01e8946fe548153d9ba0c2012
     network_mode: "host"
     profiles:
       - tools
 
   juice-shop:
-    image: bkimminich/juice-shop:latest
+    image: bkimminich/juice-shop:latest@sha256:42843723a7bf4246aa5d63c324978b17ef296ac78434aeddd34c427bfb5853f4
     ports:
       # Host 3001 keeps the Next.js UI on 3000. Container still listens on 3000.
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
+    restart: unless-stopped
+
+  whatweb:
+    build: ./whatweb
+    image: warrant-whatweb
+    network_mode: "host"
+    profiles:
+      - tools
+
+  testssl:
+    image: ghcr.io/testssl/testssl.sh:latest@sha256:479db0e6c7a13cd225a3514f28c620177a8c4448da17ba0785d7613aa139a547
+    network_mode: "host"
+    profiles:
+      - tools
+
+  nuclei:
+    image: projectdiscovery/nuclei:latest@sha256:582d5546902e67052097cb2d07296c642d50a1afc5e44623cb038845df9a32eb
+    network_mode: "host"
+    profiles:
+      - tools
+    volumes:
+      # Templates are downloaded on first use and kept here.
+      - nuclei_templates:/root/nuclei-templates
+
+  lab-https:
+    image: caddy:alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    ports:
+      - "127.0.0.1:3443:3443"
+    volumes:
+      - ./https/Caddyfile:/etc/caddy/Caddyfile:ro
     restart: unless-stopped
 
 volumes:
+  nuclei_templates:
   zap_home:

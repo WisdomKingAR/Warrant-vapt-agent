@@ -34,8 +34,8 @@ DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 DEFAULT_OPENROUTER_MODEL = "openrouter/auto"
 DEFAULT_QWEN_MODEL = "qwen2.5:7b"  # an Ollama tag. Set QWEN_MODEL for other providers.
 
-_GEMINI_ROLES = ("planner", "thesis", "final")
-_RETRYABLE_STATUS = {429}
+_GEMINI_ROLES = ("planner", "thesis", "final", "report", "explain", "chat")
+_RETRYABLE_STATUS = {429, 503}  # busy: worth one more try
 _THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _CODE_FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
 
@@ -136,7 +136,7 @@ class ModelRouter:
         self._call_counts[run_key] = current_calls + 1
         self._total_calls += 1
 
-        call_id = make_id("L", self._total_calls)
+        call_id = make_id("L", self._next_call_number(conn))
         record = LLMCallRecord(
             llmCallId=call_id,
             runId=run_id,
@@ -155,6 +155,15 @@ class ModelRouter:
         # Remove internal token metadata if present before returning
         clean_result = {k: v for k, v in result.items() if not k.startswith("_")}
         return clean_result, record
+
+    def _next_call_number(self, conn: Optional[sqlite3.Connection]) -> int:
+        """Continue from the saved ids. The counter in memory restarts with the backend."""
+        if conn is None:
+            return self._total_calls
+        row = conn.execute(
+            "SELECT COALESCE(MAX(CAST(SUBSTR(llmCallId, 3) AS INTEGER)), 0) FROM llmCalls"
+        ).fetchone()
+        return row[0] + 1
 
     def _select_model(self, role: str) -> str:
         if role in _GEMINI_ROLES:
@@ -225,7 +234,7 @@ class ModelRouter:
         self, provider: str, model: str, system_prompt: str, user_input: str,
         gemini_key: str, openrouter_key: str, qwen_base: str,
     ) -> Tuple[Dict[str, Any], int, int]:
-        """One provider call. A 429 gets one retry after a short wait."""
+        """One provider call. A 429 or 503 gets one retry after a short wait."""
         for attempt in range(2):
             try:
                 if provider == "gemini":

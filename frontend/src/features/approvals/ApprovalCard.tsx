@@ -1,47 +1,43 @@
 "use client";
-import React, { useState } from "react";
+import React from "react";
 import { Button } from "@/shared/ui/Button";
-import { useApprovalToken } from "./ApprovalContext";
-import { postDecision } from "./api";
 import type { Approval } from "./types";
 
-export function ApprovalCard({ approval, onDecided }: { approval: Approval; onDecided: () => void }) {
-  const { token } = useApprovalToken();
-  const [reason, setReason] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
-  const canDecide = reason.trim().length > 0;
+// Only active scans are held: what each one is and what it sends.
+const ACTIVE: Record<string, { step: string; sends: string }> = {
+  niktoDefault: { step: "Web server check with Nikto", sends: "Thousands of requests for files and settings" },
+  zapActiveScan: { step: "Active web scan with ZAP", sends: "Test attacks against the website" },
+  nucleiScan: { step: "Known problem checks with Nuclei", sends: "Thousands of probing requests to the website" },
+};
 
-  async function decide(decision: "approve" | "reject") {
-    setLoading(true);
-    try {
-      await postDecision(approval.approvalId, decision, reason, token);
-      setResult(decision === "approve" ? "Approved" : "Rejected");
-      onDecided();
-    } catch (e) { setResult(`Error: ${String(e)}`); }
-    finally { setLoading(false); }
-  }
+interface Props {
+  approval: Approval;
+  reason: string;
+  onReason: (r: string) => void;
+  busy: boolean;
+  onDecide: (decision: "approve" | "reject") => void;
+}
 
+export function ApprovalCard({ approval, reason, onReason, busy, onDecide }: Props) {
+  const disabled = busy || reason.trim().length === 0;
   return (
-    <div style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius)", padding: "var(--space-4)", marginBottom: "var(--space-3)" }}>
-      <div style={{ display: "flex", gap: "var(--space-3)", marginBottom: "var(--space-3)" }}>
-        <strong>{approval.tool}</strong>
-        <span style={{ color: "var(--color-text-muted)" }}>{approval.profile}</span>
-        <code style={{ fontFamily: "var(--font-mono)", fontSize: "var(--font-size-sm)" }}>{approval.target}</code>
+    <div className="doc">
+      <h2>Permission requested</h2>
+      <div className="doc-body">
+        <dl className="facts">
+          <dt>Step</dt><dd>{ACTIVE[approval.profile]?.step ?? `Run ${approval.tool}`}</dd>
+          <dt>Address</dt><dd><code>{approval.target}</code></dd>
+          {ACTIVE[approval.profile] && <><dt>What it sends</dt><dd>{ACTIVE[approval.profile].sends}</dd></>}
+        </dl>
+        <label className="field-label" htmlFor="decision-reason">Your reason (needed for both choices)</label>
+        <textarea id="decision-reason" className="text-area" rows={2} maxLength={500} value={reason} onChange={e => onReason(e.target.value)} />
+        <p className="muted small">Saved in the audit log with your choice.</p>
+        <div className="action-row">
+          <Button variant="primary" disabled={disabled} onClick={() => onDecide("approve")}>Approve this scan</Button>
+          <Button variant="danger" disabled={disabled} onClick={() => onDecide("reject")}>Reject</Button>
+        </div>
+        {busy && <p role="status">Saving your decision</p>}
       </div>
-      {result ? (
-        <p style={{ color: result.startsWith("Error") ? "var(--color-bad)" : "var(--color-ok)", fontWeight: 600 }}>{result}</p>
-      ) : (
-        <>
-          <textarea value={reason} onChange={e => setReason(e.target.value)} placeholder="Reason required" rows={2}
-            style={{ width: "100%", padding: "var(--space-2)", border: "1px solid var(--color-border)", borderRadius: "var(--radius)", marginBottom: "var(--space-3)", fontFamily: "var(--font-sans)", resize: "vertical" }} />
-          <div style={{ display: "flex", gap: "var(--space-3)" }}>
-            <Button variant="primary" disabled={!canDecide || loading} loading={loading} onClick={() => decide("approve")}>Approve</Button>
-            <Button variant="danger" disabled={!canDecide || loading} loading={loading} onClick={() => decide("reject")}>Reject</Button>
-          </div>
-        </>
-      )}
     </div>
   );
 }
-

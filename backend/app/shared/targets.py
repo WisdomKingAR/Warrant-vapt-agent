@@ -29,6 +29,8 @@ def parse_target(raw: str) -> ParsedTarget:
     value = (raw or "").strip()
     if not value:
         raise ValueError("empty target")
+    if value.startswith("-"):
+        raise ValueError("a target cannot start with a dash")
     if "://" in value or value.startswith("["):
         parts = urlsplit(value if "://" in value else "//" + value)
         scheme = parts.scheme.lower() or None

@@ -19,6 +19,8 @@ Implementation status: no screen is built.
 
 ## 2. Screens
 
+DECISION, 17 Dec 2026, replaces the five tab layout below where they differ. A start screen explains the product and offers the scripted demo or your own lab target. A side rail shows four numbered steps (1 Target, 2 Scan, 3 Findings, 4 Report) with the allowed target and mode badge below them. Findings are a list with an evidence panel beside it, replacing the table and drawer described below. A held action is approved or rejected inside the Scan step. The /approvals route redirects to Scan. The human token is still required and held in memory only.
+
 ### 2.1 Chat and scope
 
 Purpose: take the analyst request and register scope.

@@ -23,3 +23,5 @@ def run_nmap(action: dict) -> dict:
     output_dir = base_dir / run_id
     return run_nmap_subprocess(action, output_dir)
 
+# The longest one step can run, for the progress display.
+from app.features.adapters.nmap.profiles import TIMEOUT_SECONDS  # noqa: E402

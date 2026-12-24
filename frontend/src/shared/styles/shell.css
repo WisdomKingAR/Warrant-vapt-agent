@@ -1,0 +1,29 @@
+/* App frame: a dark rail with the steps, then the page. docs/13 section 3. */
+.app { display: grid; grid-template-columns: 248px minmax(0, 1fr); align-items: start; min-height: 100vh; }
+main { width: 100%; max-width: 1120px; padding: var(--space-7); }
+.rail {
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  background: var(--color-text); color: var(--color-bg);
+}
+.rail nav { display: flex; flex-direction: column; gap: var(--space-1); }
+.rail .brand { color: var(--color-bg); font-size: var(--font-size-xl); font-weight: 600; padding: 0 var(--space-2); }
+.rail-step { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-2); border-radius: var(--radius); color: var(--color-border); }
+.rail-step:hover { text-decoration: underline; }
+.rail-step b { display: grid; place-items: center; width: 24px; height: 24px; font-size: var(--font-size-sm); font-weight: 600; border: 1px solid var(--color-border); border-radius: var(--radius); }
+.rail-step.done b { background: var(--color-ok-bg); border-color: var(--color-ok); color: var(--color-ok); }
+.rail-step[aria-current="page"] { background: var(--color-bg); color: var(--color-text); font-weight: 600; }
+.rail-step[aria-current="page"] b { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-text); }
+.rail :focus-visible { outline-color: var(--color-bg); }
+.warrant-card { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+.rail-muted { color: var(--color-border); }
+
+@media (max-width: 860px) {
+  .app { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  main { padding: var(--space-5) var(--space-4) var(--space-7); }
+  .rail { position: static; height: auto; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+  .rail nav { flex-direction: row; flex-wrap: wrap; }
+  .rail .brand { font-size: var(--font-size-lg); }
+  .warrant-card { flex-direction: row; flex-wrap: wrap; padding: var(--space-2) var(--space-3); }
+}

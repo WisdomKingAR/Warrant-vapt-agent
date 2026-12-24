@@ -20,12 +20,15 @@ from app.features.scope.api import check_target
 from app.shared.hashing import sha256_hex
 from app.shared.targets import parse_target
 
-# Provisional classification table, docs/05 section 2. niktoDefault may be
-# reclassified active if the organizers say Nikto counts as an active scan.
+# Classification table, docs/05 section 2. niktoDefault is active: it sends
+# thousands of requests and crashed the lab target, so the analyst approves it.
 PROFILES = {
     "nmap": {"nmapDiscovery": "passive", "nmapServiceDetect": "passive"},
     "zap": {"zapBaseline": "passive", "zapActiveScan": "active"},
-    "nikto": {"niktoDefault": "passive"},
+    "nikto": {"niktoDefault": "active"},
+    "whatweb": {"whatwebIdentify": "passive"},
+    "testssl": {"testsslCheck": "passive"},
+    "nuclei": {"nucleiScan": "active"},
 }
 
 ACTOR = "gateway"
@@ -200,9 +203,9 @@ class ActionGate:
         if named_by_tool and not self._literally_registered(target):
             return {"decision": "DENY", "reason": "taintedTarget", "flagged": True}
         flagged = self._taints.is_tainted(target)
-        if named_by_tool and self._literally_registered(target):
-            return {"decision": "ALLOW", "reason": "passive in scope", "flagged": True,
-                    "note": "named in tool output but registered by the analyst"}
+        # A registered target may also appear in tool output. Flag it, but never
+        # let that skip the approval an active profile needs.
+        flagged = flagged or named_by_tool
 
         category = PROFILES[tool][profile]
         if category == "active":

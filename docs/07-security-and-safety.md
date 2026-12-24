@@ -10,6 +10,8 @@ Implementation status: nothing is implemented. Gateway code is to be written fre
 
 ## 1. What this layer is
 
+DECISION, changed 23 Dec 2026. The planner is now fixed rules, so tool output can no longer steer which step runs. The controls below stay as a second line, and still cover the model that writes about findings.
+
 DECISION. A heuristic control layer around an LLM planner. It limits what a steered or mistaken planner can do. It does not make the LLM trustworthy and is not a guarantee against prompt injection.
 
 ## 2. Threat model of the agent itself

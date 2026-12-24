@@ -25,7 +25,7 @@ _REPORT_INDEX: dict[str, dict] = {}
 
 
 @router.post("/runs/{run_id}", status_code=status.HTTP_201_CREATED)
-async def post_generate_report(run_id: str) -> dict:
+def post_generate_report(run_id: str) -> dict:
     """Generate a report for a run and return its metadata."""
     conn = get_conn()
     try:

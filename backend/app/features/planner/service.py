@@ -1,16 +1,13 @@
-"""Planner service and proposal validation.
+"""Planner: fixed rules pick the next step, then the proposal is validated.
 
-Docs reference: docs/04 section 2 and docs/12 step B2.
-Dependencies: depends on features.llm only per docs/12 section 2.
+Docs reference: docs/04 section 2.
 """
 
-import json
 import ipaddress
 import sqlite3
-from typing import Any, Dict, List, Optional
+from typing import Optional
 
-from app.features.llm.api import call_llm
-from app.features.planner.prompt import SYSTEM_PROMPT, build_user_prompt
+from app.features.planner.rules import next_step
 from app.features.planner.schemas import PlannerInput, Proposal
 from app.shared.targets import parse_target
 
@@ -100,58 +97,8 @@ def validate_proposal(proposal: Proposal, planner_input: PlannerInput) -> None:
             raise ValueError("Proposal decision is stop but stopReason is missing")
 
 
-def plan_next_action(
-    planner_input: PlannerInput,
-    run_id: Optional[str] = None,
-    conn: Optional[sqlite3.Connection] = None,
-    mode: Optional[str] = None,
-) -> Proposal:
-    """Ask planner LLM for the next action and validate it.
-
-    Docs/04 section 2.2 rule 1: one retry with the validation error, then fail.
-    """
-    user_prompt = build_user_prompt(planner_input)
-    raw_dict, _ = call_llm(
-        role="planner",
-        system_prompt=SYSTEM_PROMPT,
-        user_input=user_prompt,
-        run_id=run_id,
-        conn=conn,
-        mode=mode,
-    )
-
-    try:
-        proposal = Proposal.model_validate(raw_dict)
-        validate_proposal(proposal, planner_input)
-        return proposal
-    except ValueError as first_error:
-        retry_input = (
-            user_prompt
-            + "\n\nThe previous answer was invalid: "
-            + str(first_error)[:1000]
-            + "\nReturn one corrected JSON object for the same state. Use the key"
-            " decision with one of runTool, act, importFile, stop and always include"
-            " rationale. Do not add other top level keys."
-        )
-
-    raw_dict, _ = call_llm(
-        role="planner",
-        system_prompt=SYSTEM_PROMPT,
-        user_input=retry_input,
-        run_id=run_id,
-        conn=conn,
-        mode=mode,
-    )
-
-    try:
-        proposal = Proposal.model_validate(raw_dict)
-    except Exception as exc:
-        raise ValueError(
-            f"Planner output does not match Proposal schema after retry: {exc}"
-        ) from exc
-
+def plan_next_action(planner_input: PlannerInput) -> Proposal:
+    """The next step from the fixed rules, checked before it is returned."""
+    proposal = next_step(planner_input)
     validate_proposal(proposal, planner_input)
     return proposal
-
-
-

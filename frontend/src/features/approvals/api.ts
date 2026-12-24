@@ -12,3 +12,7 @@ export const postDecision = (approvalId: string, decision: "approve" | "reject",
     body: JSON.stringify({ decision, reason }),
   });
 
+
+/** Continues a held run. Stays open until the run ends or pauses again. */
+export const postResume = (runId: string) =>
+  api<{ runId: string; stopReason: string }>(`/api/runs/${runId}/resume`, { method: "POST" });

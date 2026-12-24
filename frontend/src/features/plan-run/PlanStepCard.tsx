@@ -1,28 +1,28 @@
 "use client";
 import React from "react";
-import { Badge } from "@/shared/ui/Badge";
 import { Spinner } from "@/shared/ui/Spinner";
 import type { Action } from "./types";
+import { blockText, profileText, stepStatusText } from "./words";
 
-const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)" } as const;
-
-export function PlanStepCard({ action, step }: { action: Action; step: number }) {
+export function PlanStepCard({ action, step, stopped }: { action: Action; step: number; stopped: boolean }) {
+  const failed = action.status === "failed" || action.status === "timedOut";
+  // A step that was still waiting when the scan was stopped never ran.
+  const unrun = stopped && action.status === "held";
+  const state = action.status === "done" ? "done" : action.status === "held" && !stopped ? "held" : "";
   return (
-    <div style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius)", padding: "var(--space-4)", marginBottom: "var(--space-3)", background: "var(--color-surface)" }}>
-      <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "center", flexWrap: "wrap", marginBottom: "var(--space-2)" }}>
-        <span style={muted}>Step {step}</span>
-        <strong>{action.tool}</strong>
-        <span style={{ color: "var(--color-text-muted)" }}>{action.profile}</span>
-        <code style={{ fontFamily: "var(--font-mono)", fontSize: "var(--font-size-sm)" }}>{action.target}</code>
-        <Badge kind="gate" value={action.gateDecision} />
-        <Badge kind="status" value={action.status} />
-        {action.status === "running" && <Spinner />}
+    <li className={state}>
+      <span className="log-num">{step}</span>
+      <div>
+        <div className="log-head">
+          <h2>{profileText(action.profile, action.tool)}</h2>
+          <span className="muted small">{action.status === "running" && !stopped && <><Spinner size={12} /> </>}{unrun ? "Not run. The scan was stopped." : stepStatusText(action.status)}</span>
+        </div>
+        <p className="small"><code>{action.target}</code></p>
+        {action.rationale && <p>{action.rationale}</p>}
+        {action.expectedEvidence && <p className="muted small">Looking for: {action.expectedEvidence}</p>}
+        {action.gateDecision === "DENY" && action.gateReason && <p className="step-bad">Blocked because {blockText(action.gateReason)}.</p>}
+        {action.error && (failed || action.status === "done") && <p className="step-bad">{action.error}</p>}
       </div>
-      {action.rationale && <p><strong>Why:</strong> {action.rationale}</p>}
-      {action.expectedEvidence && <p style={muted}>Expected evidence: {action.expectedEvidence}</p>}
-      {action.gateDecision === "HOLD" && <p style={muted}>Held for approval. Decide on the Approvals tab.</p>}
-      {action.gateDecision === "DENY" && action.gateReason && <p style={{ color: "var(--color-bad)", fontSize: "var(--font-size-sm)" }}>Blocked by the gate: {action.gateReason}</p>}
-      {action.error && action.gateDecision !== "DENY" && <p style={{ color: "var(--color-bad)", fontSize: "var(--font-size-sm)" }}>{action.error}</p>}
-    </div>
+    </li>
   );
 }

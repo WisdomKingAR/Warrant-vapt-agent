@@ -1,6 +1,6 @@
 # Warrant backend
 
-FastAPI API for scope registration, gated runs, findings, evidence, approvals, reports, imports, debates, and integration status. `docs/12-implementation-plan.md` records verified behavior and current limits.
+FastAPI API for scope registration, gated runs, findings, evidence, approvals, reports, imports, debates and integration status. The main README has the setup.
 
 ## Start locally
 
@@ -15,7 +15,7 @@ $env:LLM_MODE = "REPLAY"
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
-The API prints the human approval token at startup. Open `http://127.0.0.1:8000/health` to check readiness. Set `DB_PATH` before starting if the default `warrant.db` is not the desired database. The repository's untracked local database is user data and must not be deleted or replaced.
+The API prints the human approval token at startup. Open `http://127.0.0.1:8000/health` to check readiness. Set `DB_PATH` before starting to use a different database.
 
 ## Tests
 
@@ -23,4 +23,4 @@ The API prints the human approval token at startup. Open `http://127.0.0.1:8000/
 python -m pytest -q
 ```
 
-Tests use isolated databases. See the implementation plan for environment-specific checks that cannot run on some Windows sandboxes.
+Tests use their own temporary databases.

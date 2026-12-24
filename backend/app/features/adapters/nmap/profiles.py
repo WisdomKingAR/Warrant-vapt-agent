@@ -11,7 +11,9 @@ PROFILES = {
     # Without an explicit port list the runner adds -F (the 100 most common ports).
     "nmapDiscovery": ["-sT", "-Pn", "-oX"],
     # Service and version detection. Open ports plus service banners.
-    "nmapServiceDetect": ["-sV", "-oX"],
+    # -sT: raw packet (SYN) scans do not pass through Docker Desktop networking
+    # and report open ports as filtered.
+    "nmapServiceDetect": ["-sT", "-sV", "-Pn", "-oX"],
 }
 
 

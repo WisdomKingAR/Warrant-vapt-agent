@@ -4,6 +4,7 @@ from app.features.approvals.service import ApprovalQueue
 from app.features.gateway.service import ActionGate, TaintMarker
 from app.features.reports import service as reports
 from app.features.runs.adapters import ADAPTERS
+from app.features.runs.ingest import store_adapter_findings
 from app.features.runs.loop import run_loop
 from app.features.runs.service import create_run
 from app.features.scope.api import register_scope
@@ -35,7 +36,12 @@ def test_replay_scope_to_report_uses_fixtures_and_filters_out_of_scope(tmp_path,
         report = reports.generate_report(conn, run["runId"])
 
         assert reason == "scanComplete"
-        assert conn.execute("SELECT COUNT(*) FROM findings WHERE runId = ?", (run["runId"],)).fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM findings WHERE runId = ?", (run["runId"],)).fetchone()[0] == 3
+        # The discovery recording also names a host that is not in scope.
+        recorded = ADAPTERS["nmap"]({"actionId": "A-9", "runId": run["runId"], "tool": "nmap",
+                                     "target": "192.168.1.1", "profile": "nmapDiscovery",
+                                     "parameters": {}, "mode": "REPLAY"})
+        store_adapter_findings(conn, run["runId"], scope["scopeId"], recorded["findings"])
         assert conn.execute("SELECT COUNT(*) FROM auditEntries WHERE event = 'findingOutOfScope'").fetchone()[0] == 1
         assert report["status"] == "generated"
         assert Path(report["htmlPath"]).is_file()

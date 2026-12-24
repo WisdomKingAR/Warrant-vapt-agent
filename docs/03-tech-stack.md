@@ -54,6 +54,21 @@ DECISION. Heterogeneous model families. Planned pairing is Gemini on one side an
 | httpx | 0.28.1 | Installed 3 Nov 2026 for ZAP REST API client. certifi 2026.10.23, httpcore 1.0.9. VERIFIED by pip list |
 | cvss | not yet installed | Its version row stays VERIFY AT BUILD until the step that needs it |
 
+## 1.2 Scanner and lab images, recorded 23 Dec 2026
+
+Pinned by digest in lab/docker-compose.yml. VERIFIED by docker pull and a version command on the build laptop.
+
+| Image | Version | Note |
+|---|---|---|
+| instrumentisto/nmap | Nmap 7.98 | Started per action, removed after |
+| ghcr.io/sullo/nikto | Nikto 2.5.0 | Started per action, removed after |
+| ghcr.io/zaproxy/zaproxy | stable tag, see digest | Long running daemon |
+| bkimminich/juice-shop | latest tag, see digest | Lab target on 127.0.0.1:3001 |
+| projectdiscovery/nuclei | latest tag, see digest. Templates kept in a volume | Started per action, removed after |
+| ghcr.io/testssl/testssl.sh | 3.3dev | Started per action, removed after |
+| warrant-whatweb | WhatWeb 0.5.5, built from lab/whatweb on a pinned debian:stable-slim | Started per action, removed after |
+| caddy:alpine | latest tag, see digest | HTTPS copy of Juice Shop on 127.0.0.1:3443, self signed |
+
 ## 2. Deliberate omissions
 
 1. No Postgres, Redis, Celery or message queue. One analyst, one process, SQLite.
