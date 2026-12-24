@@ -68,6 +68,7 @@ Pinned by digest in lab/docker-compose.yml. VERIFIED by docker pull and a versio
 | projectdiscovery/nuclei | latest tag, see digest. Templates kept in a volume | Started per action, removed after |
 | ghcr.io/testssl/testssl.sh | 3.3dev | Started per action, removed after |
 | warrant-whatweb | WhatWeb 0.5.5, built from lab/whatweb on a pinned debian:stable-slim | Started per action, removed after |
+| warrant-capture | tshark, Alpine package on a pinned alpine:3.24, built from lab/capture | Runs for the length of each plain HTTP scan step, then removed |
 | caddy:alpine | latest tag, see digest | HTTPS copy of Juice Shop on 127.0.0.1:3443, self signed |
 
 ## 2. Deliberate omissions

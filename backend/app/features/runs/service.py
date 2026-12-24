@@ -19,6 +19,7 @@ from typing import Callable, Dict, Optional
 from app.features.audit.api import record_entry
 from app.features.gateway.service import ActionGate
 from app.features.approvals.service import ApprovalQueue
+from app.features.adapters.capture.recorder import TrafficCapture
 from app.shared.clock import utc_now_string
 from app.shared.watch import TargetWatch
 from app.shared.ids import make_id
@@ -200,12 +201,16 @@ def run_adapter(
     if _stopped(conn, runId):  # Stop was pressed while this step was being prepared
         result = {"status": "failed", "error": _STOPPED, "findings": []}
     else:
-        with TargetWatch(target if run_mode == "LIVE" else "") as watched:
+        live_target = target if run_mode == "LIVE" else ""
+        with TrafficCapture(live_target, runId, action_id) as traffic, TargetWatch(live_target) as watched:
             result = adapter({
                 "actionId": action_id, "runId": runId, "tool": tool, "target": target,
                 "profile": profile, "parameters": parameters, "mode": run_mode,
             })
-        coverage = watched.note()
+        coverage = " ".join(filter(None, [watched.note(), traffic.note])) or None
+        result = traffic.add_to(result)
+        if traffic.record:
+            _save_raw(conn, runId, "capture", traffic.record["filePath"], traffic.record["sha256"])
         if _stopped(conn, runId):  # its scanner was ended, so this is not a full result
             result = {**result, "status": "failed", "error": _STOPPED}
     if result.get("status") == "done":
@@ -226,12 +231,7 @@ def run_adapter(
             (ended_at, coverage, action_id),
         )
         if result.get("rawFilePath") and result.get("sha256"):
-            conn.execute(
-                "INSERT INTO rawOutputs (rawOutputId, runId, tool, filePath, sha256, capturedAt) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (make_id("W", _raw_count(conn) + 1), runId, tool,
-                 result["rawFilePath"], result["sha256"], ended_at),
-            )
+            _save_raw(conn, runId, tool, result["rawFilePath"], result["sha256"])
         record_entry(conn, actor="adapters", event="actionFinished",
                      payload={"actionId": action_id, "status": status,
                               "rawSha256": result.get("sha256")})
@@ -259,6 +259,14 @@ def run_adapter(
 def _stopped(conn: sqlite3.Connection, run_id: str) -> bool:
     row = conn.execute("SELECT status, stopReason FROM runs WHERE runId = ?", (run_id,)).fetchone()
     return bool(row) and row["status"] == "stopped"
+
+
+def _save_raw(conn: sqlite3.Connection, run_id: str, tool: str, path: str, sha256: str) -> None:
+    conn.execute(
+        "INSERT INTO rawOutputs (rawOutputId, runId, tool, filePath, sha256, capturedAt) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (make_id("W", _raw_count(conn) + 1), run_id, tool, path, sha256, utc_now_string()),
+    )
 
 
 def _raw_count(conn: sqlite3.Connection) -> int:

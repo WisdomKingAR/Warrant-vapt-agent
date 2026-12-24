@@ -7,6 +7,7 @@ pinned in the compose file only.
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from typing import List, Optional
 
@@ -44,6 +45,31 @@ def run_tool(service: str, args: List[str], *, name: str, timeout: int,
         # Killing the Docker client leaves the container scanning. Remove it.
         subprocess.run([docker, "rm", "-f", name], capture_output=True, timeout=60)
         raise
+
+
+def start_tool(service: str, args: List[str], *, name: str, out_dir: Path, ready: str) -> None:
+    """Start one compose service in the background and wait for it to log `ready`."""
+    docker = _docker()
+    if not docker:
+        raise FileNotFoundError("Docker is not available. Start Docker Desktop.")
+    subprocess.run([docker, "compose", "-f", str(_COMPOSE), "run", "-d", "-T", "--name", name,
+                    "-v", f"{out_dir.resolve()}:/out", service] + args,
+                   capture_output=True, timeout=120, check=True)
+    for _ in range(100):
+        logs = subprocess.run([docker, "logs", name], capture_output=True, timeout=30)
+        if ready.encode() in logs.stdout + logs.stderr:
+            return
+        time.sleep(0.2)
+    subprocess.run([docker, "rm", "-f", name], capture_output=True, timeout=60)
+    raise RuntimeError(f"{service} did not start")
+
+
+def finish_tool(name: str) -> None:
+    """Ask a background tool to stop, so it can close its file, then remove it."""
+    docker = _docker()
+    if docker:
+        subprocess.run([docker, "stop", "-t", "15", name], capture_output=True, timeout=60)
+        subprocess.run([docker, "rm", "-f", name], capture_output=True, timeout=60)
 
 
 def stop_containers(run_id: str) -> None:

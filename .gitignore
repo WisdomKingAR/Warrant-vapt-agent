@@ -22,4 +22,6 @@ backend/.env
 fixes/
 fixtures/llm_cache/
 *.db
+*.pcap
+*.pcapng
 backend/reports/

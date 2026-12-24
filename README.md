@@ -51,7 +51,7 @@ For real scans, open `backend/.env` and set `ZAP_API_KEY` to any long random str
 
 ```powershell
 docker compose -f lab/docker-compose.yml --profile tools pull --ignore-buildable
-docker compose -f lab/docker-compose.yml --profile tools build whatweb
+docker compose -f lab/docker-compose.yml --profile tools build whatweb capture
 docker compose -f lab/docker-compose.yml run --rm nuclei -update-templates
 ```
 
@@ -72,6 +72,12 @@ Warrant uses ports 3100 and 8100, so an app you want to scan can keep 3000 and 8
 ```
 
 Press **Try the demo**. It replays recorded scan results, so nothing is scanned and no key is needed. When it pauses, paste the token, give a reason and approve.
+
+## Traffic recording
+
+While a live step runs against a plain HTTP address, Warrant records what the scanner sends to it. Passwords, login headers, session cookies and secrets in web addresses become findings, with the values masked.
+
+Each step leaves two files in `RUN_OUTPUT_DIR`: `*_traffic.txt` (masked) and `*_traffic.pcapng`, which opens in Wireshark. **The pcapng is not masked**, so do not share it. HTTPS traffic cannot be read, replies are not judged, and your own browsing is not recorded.
 
 ## Your own model key
 
