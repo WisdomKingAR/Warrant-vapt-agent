@@ -45,11 +45,13 @@ npm install
 cd ..
 ```
 
+If `py -3.11` is not found, use the full path of any Python 3.11 in its place.
+
 For real scans, open `backend/.env` and set `ZAP_API_KEY` to any long random string. Then fetch the scanners once.
 
 ```powershell
-docker compose -f lab/docker-compose.yml pull --ignore-buildable
-docker compose -f lab/docker-compose.yml build whatweb
+docker compose -f lab/docker-compose.yml --profile tools pull --ignore-buildable
+docker compose -f lab/docker-compose.yml --profile tools build whatweb
 docker compose -f lab/docker-compose.yml run --rm nuclei -update-templates
 ```
 
