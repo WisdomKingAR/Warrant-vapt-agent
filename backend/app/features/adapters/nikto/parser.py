@@ -114,7 +114,8 @@ def _parse_report(data: list, raw: str, run_id: str, raw_ref: str, sha256: str,
             message = hits[0].get("msg", "") or f"Nikto rule {rule}"
             paths = list(dict.fromkeys(hit.get("url", "") for hit in hits))
             # "/" is the home page itself, so headers reported there are real.
-            false = [p for p in paths if catchall and p not in ("", "/") and catchall(p)]
+            false = [p for p in paths if catchall and p not in ("", "/")
+                     and "header" not in message.lower() and catchall(p)]
             real = [p for p in paths if p not in false]
             for group, rejected in ((real, False), (false, True)):
                 if group:
@@ -123,8 +124,8 @@ def _parse_report(data: list, raw: str, run_id: str, raw_ref: str, sha256: str,
                     if rejected:
                         finding["status"] = "rejected"
                         finding["rejectionReason"] = (
-                            "The site returns the same page for a made up address, "
-                            "so this file was not shown to exist.")
+                            "The server has no such address, or answers it like a made up address, "
+                            "so this was not shown to exist.")
                     findings.append(finding)
     return findings
 
