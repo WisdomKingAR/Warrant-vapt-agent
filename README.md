@@ -1,211 +1,128 @@
 # Warrant
 
-**Analyst-led AI VAPT agent for the DataOps Innovation Hackathon 2026**
+A local vulnerability assessment tool that runs scanners from Docker and asks before it attacks.
 
-Tagline: *No scan without authority. No finding without evidence.*
+**No scan without authority. No finding without evidence.**
 
-> [!NOTE]
-> Submission by Aaryan Raorane. All features are labelled implemented, partial, or planned per AGENTS.md honesty rules.
+You register what you are allowed to scan. Fixed rules choose each step. Anything that sends attacks or heavy traffic waits for your approval. Every finding has to be quoted from the raw tool output before it reaches the report.
 
----
+Scan only systems you own or have written permission to test.
 
-## 1. What Warrant does
+## How a scan works
 
-Warrant is a vulnerability assessment tool that runs scans from Docker and asks before it attacks. Fixed rules pick each scan step. A deterministic gateway enforces scope, profile classification, and taint rules. A human token controls the approve and reject path. Every finding is checked against raw tool output before it reaches the report. A language model is used only to write about findings (report summary and fix advice, explaining a finding, a second opinion, and filling the target form from a sentence), never to choose what runs.
+1. **Target.** Type a web address or host and pick the tools. Nothing outside this scope is scanned.
+2. **Scan.** Quiet steps run on their own. Nikto, the ZAP active scan and Nuclei stop and wait for you. A progress bar counts the real steps.
+3. **Findings.** Results from different tools are merged, ranked and linked to their evidence.
+4. **Report.** An HTML report with coverage, approvals, findings and rejected results.
 
----
+| Order | Tool | What it does | Needs approval |
+|---|---|---|---|
+| 1 | Nmap | Open ports and services | No |
+| 2 | WhatWeb | What the site is built with | No |
+| 3 | ZAP passive | Reads pages without attacking | No |
+| 4 | testssl.sh | Protocols and certificate, HTTPS only | No |
+| 5 | Nikto | Known files and server settings | Yes |
+| 6 | ZAP active | Test attacks | Yes |
+| 7 | Nuclei | Known problem checks | Yes |
 
-## 2. Architecture
+## Where AI is used, and where it is not
 
-```
-Analyst browser
-  ↕ REST + WebSocket
-FastAPI backend
-  ├── scope        — register targets, CIDR math, exclusion rules
-  ├── gateway      — ALLOW / DENY / HOLD, taint marker
-  ├── approvals    — human-only token, held actions
-  ├── planner      — fixed rules for the scan order, Proposal validation
-  ├── runs         — orchestration loop, execute_action, EventSink
-  ├── adapters     — nmap, zap, nikto, scoped Greenbone/Nessus/Burp XML imports
-  ├── findings     — store, dedupe, risk priority
-  ├── evidence     — deterministic 8-rule checker
-  ├── reports      — HTML report, 6 sections, audit chain integrity
-  ├── debate       — persisted thesis, antithesis, and final review
-  ├── NVD          — optional CVE enrichment with fixture cache
-  ├── audit        — hash-chained log, verify endpoint
-  └── llm          — REPLAY cache, redaction, budget, DB record
-SQLite (single file, no external DB)
-```
+No model chooses what runs. The scan order is plain code in `backend/app/features/planner/rules.py`, so a scan needs no API key.
 
----
+A language model (Gemini) only writes: the report summary and fix advice, an explanation of a finding, a second opinion, and filling the target form from a sentence. It gets capped and redacted finding fields, its answers are labelled, and it cannot change severity or status.
 
-## 3. Quickstart
+## Setup
 
-### Prerequisites
-
-- Windows with PowerShell, Python 3.11 and Node.js 20+
-- Docker Desktop for LIVE runs. Nmap, OWASP ZAP, Nikto, WhatWeb, testssl.sh and Nuclei run from containers, nothing to install
-
-### First time setup
+You need Windows with PowerShell, Python 3.11, Node.js 20 or newer, and Docker Desktop for real scans.
 
 ```powershell
 cd backend
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
 cd ..\frontend
 npm install
 cd ..
 ```
 
-### Start
+For real scans, open `backend/.env` and set `ZAP_API_KEY` to any long random string. Then fetch the scanners once.
+
+```powershell
+docker compose -f lab/docker-compose.yml pull --ignore-buildable
+docker compose -f lab/docker-compose.yml build whatweb
+docker compose -f lab/docker-compose.yml run --rm nuclei -update-templates
+```
+
+## Run
 
 ```powershell
 .\start.ps1
 ```
 
-Before the first Nuclei scan, download its templates once with `docker compose -f lab/docker-compose.yml run --rm nuclei -update-templates`.
+This starts ZAP, OWASP Juice Shop as a practice target on `http://localhost:3001`, an HTTPS copy on `https://localhost:3443`, the backend and the frontend, then opens `http://localhost:3000`. The approval token is printed in the same window. Press Ctrl+C to stop the two servers.
 
-This starts ZAP, Juice Shop and an HTTPS copy of it on `https://localhost:3443` in Docker, then both servers, and opens `http://localhost:3000`. Without Docker use `.\start.ps1 -NoDocker`, which is enough for the demo. The human approval token is printed in the same window. Press Ctrl+C to stop.
+### Demo without Docker
 
-### Try the demo
+```powershell
+.\start.ps1 -NoDocker
+```
 
-The demo needs no scanners, model or API key. Its scan results are recorded fixtures and its steps come from the same rules as a real scan.
+Press **Try the demo**. It replays recorded scan results, so nothing is scanned and no key is needed. When it pauses, paste the token, give a reason and approve.
 
-1. Open `http://localhost:3000` and press **Try the demo**.
-2. The scan pauses at the active step. Paste the token from the start window, give a reason and approve.
-3. Press **See findings**, then **Continue to report** and **Generate report**.
+## Settings
 
----
+`backend/.env.example` lists every variable with a note. The main ones:
 
-## 4. Environment variables
+| Variable | Use |
+|---|---|
+| `ZAP_BASE_URL`, `ZAP_API_KEY` | The ZAP container |
+| `RUN_OUTPUT_DIR` | Where raw scanner output is kept |
+| `LLM_MODE` | `REPLAY` (recorded answers, default) or `LIVE` |
+| `GEMINI_API_KEY` | Needed only for `LIVE` writing features |
+| `DB_PATH` | SQLite file |
 
-A full annotated checklist lives in `backend/.env.example`. Copy it to `backend/.env` and fill in values. The backend reads that file at startup. A variable already set in the shell wins.
+## Safety design
 
-| Variable | Default | Description |
-|---|---|---|
-| `DB_PATH` | `warrant.db` | SQLite database path |
-| `RUN_OUTPUT_DIR` | `/tmp/warrant_runs` | Raw scanner output; set a Windows path explicitly |
-| `LLM_MODE` | `REPLAY` | `LIVE` or `REPLAY` |
-| `LLM_CACHE_DIR` | `fixtures/llm_cache` | REPLAY cache directory |
-| `GEMINI_API_KEY` | — | Required for LLM_MODE=LIVE with Gemini |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Model for planner, thesis and final calls |
-| `OPENROUTER_API_KEY` | — | Fallback for LLM_MODE=LIVE |
-| `OPENROUTER_MODEL` | `openrouter/auto` | Model for the non Gemini roles |
-| `ZAP_BASE_URL` | — | ZAP REST API base, for example `http://localhost:8090` |
-| `ZAP_API_KEY` | — | Must match `ZAP_API_KEY` in `lab/.env` |
-| `NMAP_FIXTURE_DIR` | — | Replay directory for recorded nmap output |
-| `ZAP_FIXTURE_DIR` | — | Replay directory for recorded ZAP alerts |
-| `NIKTO_FIXTURE_DIR` | — | Replay directory for recorded nikto output |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend URL for frontend, set in `frontend/.env.local` |
-| `NEXT_PUBLIC_WS_URL` | `ws://localhost:8000` | Run event socket, set in `frontend/.env.local` |
+- **Scope gate.** Every action is allowed, denied or held. Exclusions beat inclusions, and a host that only a tool named is refused.
+- **Human approval.** Held steps need a token printed only in your terminal. The planner and the models have no route to it.
+- **Evidence check.** Deterministic rules reject a finding whose excerpt or file hash does not match the raw output.
+- **Audit chain.** Each decision is written to a hash chained log that can be verified.
+- **Stop.** Stopping a scan removes its scanner containers and halts ZAP.
+- **Local only.** Both servers listen on this machine.
+- **Input handling.** Strict request models, rate limits, safe XML parsing, and redaction of tokens and cookies before any model call.
 
----
+## Layout
 
-## 5. Running tests
+```
+backend/app/features   scope, gateway, approvals, planner, runs, adapters,
+                       findings, evidence, reports, audit, llm, debate
+frontend/src           Next.js screens for Target, Scan, Findings, Report
+lab                    Docker Compose file for scanners and practice targets
+fixtures               recorded outputs for tests and the demo
+docs                   design records, see docs/README.md
+```
+
+## Tests
 
 ```powershell
 cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Last measured on 23 Dec 2026: 288 passed, 1 skipped (the optional real nmap test). Frontend lint and production build pass. The same day, a full scan (Nmap, ZAP passive, Nikto, then the approved ZAP active scan) ran from the app against Juice Shop through to the report, and the four model features answered from Gemini on made up data. WhatWeb and testssl.sh were later run through their adapters on the lab. One approved Nuclei run returned one finding, but Juice Shop ran out of memory during it, so it did not cover the target. A second approved run completed with 19 matches. Warrant now warns when a target stops answering during a step.
+On 24 Dec 2026: 310 passed, 1 skipped (a test that needs Nmap installed on the machine).
 
----
+## Limits
 
-## 6. Security controls
+- Tested only against local practice targets. It is not a certified or complete security test, and it can report false positives.
+- Precision and recall have not been measured.
+- Juice Shop can run out of memory under Nikto or Nuclei. Warrant warns when a target stops answering, and results for that step may be incomplete.
+- A ZAP active scan that passes its time limit can be reported as done.
+- Only Windows has been tried.
+- Live run events over WebSocket are not built. The screen polls instead.
+- PDF export depends on system libraries. Printing the HTML report always works.
+- OpenVAS, Nessus and Burp are XML imports only, tested with sample files. Metasploit is unsupported.
+- An address range gets no web scans. Register single hosts or URLs.
 
-- Rate limiting: per-IP counters, 20 to 120 rpm by endpoint group, 429 with error envelope
-- Input validation: Pydantic strict models, length caps (title 200, description 2000, excerpt 1000), extra fields rejected
-- Human token: `secrets.token_urlsafe(32)`, printed to terminal once, never logged, never stored in DB or cookies
-- CORS: `http://localhost:3000` only
-- XML parsing: defusedxml for all Nmap and import adapter XML
-- Credential redaction: Bearer tokens, cookies, session IDs, PEM keys stripped before LLM calls
-- Scope enforcement: CIDR math, exclusion beats inclusion, taint marker flags tool-named hosts
-- No secrets in code or git history
+## Background
 
----
-
-## 7. Implemented features (P0)
-
-| Feature | Status |
-|---|---|
-| Scope registration and CIDR enforcement | implemented |
-| ActionGate (ALLOW / DENY / HOLD) | implemented |
-| Human approval queue and token | implemented |
-| Resume after approve or reject, one run per approval | implemented |
-| Fixed rule scan order | implemented |
-| Audit chain (hash-chained, verify endpoint) | implemented |
-| LLM router (REPLAY cache, redaction, budget) | implemented |
-| Proposal schema and validation | implemented |
-| Run orchestration loop | implemented |
-| Nmap adapter (REPLAY fixtures) | implemented |
-| ZAP adapter (REPLAY fixtures) | implemented |
-| Nikto adapter (REPLAY fixtures) | implemented |
-| WhatWeb adapter | implemented, LIVE only |
-| testssl.sh adapter (protocols, certificate, headers) | implemented, LIVE only |
-| Nuclei adapter (held for approval) | implemented, LIVE only |
-| Evidence checker (8 deterministic rules) | implemented |
-| Findings storage, dedupe, risk priority | implemented |
-| Reports (HTML, 6 sections; PDF where host libraries support it) | implemented |
-| Debate route, persistence, report section | implemented, needs a model for new findings |
-| AI report summary and fix advice | implemented, model output tried on made up data |
-| Explain a finding | implemented, model output tried on made up data |
-| Fill the target form from a sentence | implemented, model output tried |
-| Greenbone, Nessus, and Burp XML imports with scope checks | implemented, fixture tested |
-| NVD CVE enrichment with cache and tool-severity fallback | implemented, fixture tested |
-| REST API | implemented |
-| WebSocket run events | partial (accept and keepalive; event push planned) |
-| Frontend (5 feature pages) | implemented |
-| PDF export | host dependent; HTML/browser print fallback available |
-| Live Metasploit | unsupported |
-
----
-
-## 8. Mode badges
-
-Every run displays a mode badge: **LIVE**, **REPLAY**, or **IMPORT**.
-
-- LIVE: real scanners run from Docker. No model is needed for the scan
-- REPLAY: recorded tool results replayed for the demo target, with the same rules
-- IMPORT: analyst uploaded existing tool output
-
----
-
-## 9. Prompt injection protection
-
-No model reads scan output to choose a step. The report, explain and second opinion features send capped, redacted finding fields to a model, label the answer as AI written, and cannot change severity or status. A target suggested from a sentence must be written in that sentence, and nothing is registered until you save it. The gateway checks every action, and a host that only a tool named is refused.
-
-Taint handling and gateway blocking have regression coverage. The live hostile-banner demonstration has not been run because the Docker Desktop Linux daemon is not running here.
-
----
-
-## 10. Evaluation metrics
-
-- Finding precision and recall against a defined practice target reference subset. Not yet measured.
-- Evidence integrity on a measured run. Not yet measured.
-- Duplicate reduction across repeated scans. Not yet measured.
-- Audit chain integrity after a simulated tamper. Unit coverage exists; full workflow measurement not yet recorded.
-
----
-
-## 11. Not implemented
-
-- Zero false positives (no such claim is made)
-- Full autonomy (human approval required for active scans)
-- Compliance certification
-- Live Metasploit
-- Full three-role debate execution (the persistence and report routes are implemented; role-specific REPLAY coverage remains incomplete)
-
----
-
-## 12. Submission checklist
-
-- [ ] Sample PDF report from practice targets (5 Nov)
-- [ ] Integration matrix final (7 Nov morning)
-- [ ] README complete
-- [ ] Evaluation run (6 Nov)
-- [ ] PPT 10 slides (6 Nov)
-- [ ] Demo video ~4 min (6 Nov)
-- [ ] Clean clone test (7 Nov morning)
-- [ ] Secrets scan before push
-- [ ] Submit (evening 7 Nov)
+Built by Aaryan Raorane with AI coding tools. It began at the DataOps Innovation Hackathon 2026, and I have continued it as a personal project. The gateway design comes from TETHER, an earlier project of mine, rewritten here.
