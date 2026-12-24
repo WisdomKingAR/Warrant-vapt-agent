@@ -75,9 +75,9 @@ Press **Try the demo**. It replays recorded scan results, so nothing is scanned 
 
 ## Traffic recording
 
-While a live step runs against a plain HTTP address, Warrant records what the scanner sends to it. Passwords, login headers, session cookies and secrets in web addresses become findings, with the values masked.
+While a live step runs against a plain HTTP address, Warrant records what the scanner sends to it. Passwords, login headers, session cookies and secrets in web addresses become findings, with the values masked. Attack steps are recorded but not judged, because the passwords and tokens in them are the scanner's own.
 
-Each step leaves two files in `RUN_OUTPUT_DIR`: `*_traffic.txt` (masked) and `*_traffic.pcapng`, which opens in Wireshark. **The pcapng is not masked**, so do not share it. HTTPS traffic cannot be read, replies are not judged, and your own browsing is not recorded.
+Each step leaves two files in `RUN_OUTPUT_DIR`: `*_traffic.txt` (masked) and `*_traffic.pcapng`, which opens in Wireshark. **The pcapng is not masked**, so do not share it. Recording stops after 300 MB in one step, which an active scan can reach. HTTPS traffic cannot be read, replies are not judged, and your own browsing is not recorded.
 
 ## Your own model key
 

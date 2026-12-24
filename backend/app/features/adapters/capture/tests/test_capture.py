@@ -1,6 +1,7 @@
 """Rules over recorded requests. No container runs in these tests."""
 
-from app.features.adapters.capture.recorder import TrafficCapture, hosts_for
+from app.features.adapters.capture.recorder import (TrafficCapture, conversations, hosts_for,
+                                                 our_requests)
 from app.features.adapters.capture.rules import analyze
 
 URL = "http://localhost:3001"
@@ -64,3 +65,30 @@ def test_nothing_is_recorded_for_https_or_without_docker():
         with TrafficCapture(target, "R-1", "A-1") as capture:
             pass
         assert capture.add_to({"status": "done", "findings": []})["findings"] == []
+
+
+def test_a_host_without_its_port_counts_only_on_that_port():
+    # Nikto leaves the port out of the Host header on plain HTTP.
+    wanted = our_requests(URL)
+    assert 'http.host == "localhost:3001"' in wanted
+    assert '(http.host == "localhost" and tcp.dstport == 3001)' in wanted
+
+
+def test_the_kept_file_is_chosen_by_address_so_the_filter_stays_short():
+    rows = ["192.168.65.254\t\t3001"] * 5000 + ["\t::1\t3001"]
+    assert conversations(rows) == ("(ip.addr == 192.168.65.254 and tcp.port == 3001) or "
+                                   "(ipv6.addr == ::1 and tcp.port == 3001)")
+
+
+def test_attack_text_cannot_break_a_line_of_the_saved_file():
+    # An injected field name with a line break once made the evidence check fail.
+    body = "a%0D%0Apassword=1&b%00=2"
+    found = analyze([row("/login", method="POST", body=body)], URL, "R-1", "f")
+    assert found["text"].count("\n") == 1
+    assert "\r" not in found["text"] and "\x00" not in found["text"]
+
+
+def test_attack_steps_are_recorded_but_not_judged():
+    # During an attack the passwords and tokens are the scanner's own inventions.
+    assert TrafficCapture(URL, "R-1", "A-1", judge=False).judge is False
+    assert TrafficCapture(URL, "R-1", "A-1").judge is True

@@ -78,7 +78,8 @@ def _masked(row: str):
         if any(_PASSWORD.search(key) for key in keys):
             broken.add("password")
         line += " | body: " + "&".join(f"{key}=***" for key in keys[:30])
-    return line[:600], broken
+    # Attack requests carry line breaks and control bytes. One request is one line.
+    return re.sub(r"[^\x20-\x7e]", "?", line)[:600], broken
 
 
 def analyze(rows: List[str], url: str, run_id: str, raw_ref: str) -> Dict[str, Any]:

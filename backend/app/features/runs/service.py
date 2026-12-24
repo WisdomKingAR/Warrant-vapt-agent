@@ -18,6 +18,7 @@ from typing import Callable, Dict, Optional
 
 from app.features.audit.api import record_entry
 from app.features.gateway.service import ActionGate
+from app.features.gateway.api import PROFILES
 from app.features.approvals.service import ApprovalQueue
 from app.features.adapters.capture.recorder import TrafficCapture
 from app.shared.clock import utc_now_string
@@ -202,7 +203,8 @@ def run_adapter(
         result = {"status": "failed", "error": _STOPPED, "findings": []}
     else:
         live_target = target if run_mode == "LIVE" else ""
-        with TrafficCapture(live_target, runId, action_id) as traffic, TargetWatch(live_target) as watched:
+        judge = PROFILES.get(tool, {}).get(profile) == "passive"
+        with TrafficCapture(live_target, runId, action_id, judge) as traffic, TargetWatch(live_target) as watched:
             result = adapter({
                 "actionId": action_id, "runId": runId, "tool": tool, "target": target,
                 "profile": profile, "parameters": parameters, "mode": run_mode,

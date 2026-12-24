@@ -21,6 +21,8 @@ logger = logging.getLogger("warrant.capture")
 FIELDS = ["tcp.stream", "http.host", "http.request.method", "http.request.uri",
           "http.authorization", "http.cookie", "http.file_data"]
 _LONGEST_SECONDS = 1800
+# An active scan sends a few hundred megabytes a minute, so recording has to stop somewhere.
+_LARGEST_KB = 300_000
 
 
 def hosts_for(url: str) -> List[str]:
@@ -28,6 +30,30 @@ def hosts_for(url: str) -> List[str]:
     parsed = parse_target(url)
     names = ["localhost", "127.0.0.1"] if parsed.host in ("localhost", "127.0.0.1") else [parsed.host]
     return [f"{name}:{parsed.port or 80}" for name in names]
+
+
+def our_requests(url: str) -> str:
+    """Display filter for requests to this address. Some scanners omit the port."""
+    port = parse_target(url).port or 80
+    named = [f'http.host == "{host}"' for host in hosts_for(url)]
+    bare = [f'(http.host == "{host.rsplit(":", 1)[0]}" and tcp.dstport == {port})'
+            for host in hosts_for(url)]
+    return " or ".join(named + bare)
+
+
+def conversations(rows: List[str]) -> str:
+    """Display filter for every packet to or from the addresses those requests went to.
+
+    Rows are "ip.dst, ipv6.dst, tcp.dstport". A list of stream numbers would be
+    longer than Windows allows for a command after a large scan.
+    """
+    parts = set()
+    for row in rows:
+        ipv4, ipv6, port = (row.split("\t") + ["", "", ""])[:3]
+        address = f"ip.addr == {ipv4}" if ipv4 else f"ipv6.addr == {ipv6}"
+        if port and (ipv4 or ipv6):
+            parts.add(f"({address} and tcp.port == {port})")
+    return " or ".join(sorted(parts))
 
 
 def _http_url(target: str) -> Optional[str]:
@@ -39,7 +65,8 @@ def _http_url(target: str) -> Optional[str]:
 
 
 class TrafficCapture:
-    def __init__(self, target: str, run_id: str, action_id: str) -> None:
+    def __init__(self, target: str, run_id: str, action_id: str, judge: bool = True) -> None:
+        self.judge = judge  # False records the step without raising findings from it
         self._url = _http_url(target)
         self._run_id, self._action_id = run_id, action_id
         self._name = f"warrant-{run_id}-{action_id}-capture"
@@ -55,6 +82,7 @@ class TrafficCapture:
                 self._dir.mkdir(parents=True, exist_ok=True)
                 start_tool("capture", ["-i", "any", "-f", "tcp and not port 8090",
                                        "-a", f"duration:{_LONGEST_SECONDS}",
+                                       "-a", f"filesize:{_LARGEST_KB}",
                                        "-w", f"/out/{self._action_id}_all.pcapng"],
                            name=self._name, out_dir=self._dir, ready="Capturing on")
                 self._running = True
@@ -78,20 +106,23 @@ class TrafficCapture:
         self.note = "The traffic of this step was not recorded."
 
     def _tshark(self, args: List[str]) -> str:
-        done = run_tool("capture", args, name=f"{self._name}-read", timeout=120, out_dir=self._dir)
+        done = run_tool("capture", args, name=f"{self._name}-read", timeout=600, out_dir=self._dir)
         if done.returncode != 0:
             raise RuntimeError(done.stderr.decode(errors="replace")[-300:])
         return done.stdout.decode(errors="replace")
 
     def _read(self) -> None:
         wide = f"/out/{self._action_id}_all.pcapng"
-        ours = " or ".join(f'http.host == "{host}"' for host in hosts_for(self._url))
-        streams = sorted(set(self._tshark(["-r", wide, "-Y", ours, "-T", "fields",
-                                           "-e", "tcp.stream"]).split()), key=int)
-        if not streams:
+        if (self._dir / f"{self._action_id}_all.pcapng").stat().st_size >= _LARGEST_KB * 1000:
+            self.note = f"Only the first {_LARGEST_KB // 1000} MB of traffic were recorded."
+        ours = our_requests(self._url)
+        ends = conversations(self._tshark(["-r", wide, "-Y", ours, "-T", "fields", "-e", "ip.dst",
+                                           "-e", "ipv6.dst", "-e", "tcp.dstport"]).splitlines())
+        if not ends:
+            self.note = "The recording held no request to this target."
             return
         kept = f"{self._action_id}_traffic.pcapng"
-        self._tshark(["-r", wide, "-Y", "tcp.stream in {" + ",".join(streams) + "}",
+        self._tshark(["-r", wide, "-Y", ends,
                       "-w", f"/out/{kept}"])
         rows = self._tshark(["-r", f"/out/{kept}", "-Y", f"http.request and ({ours})",
                              "-T", "fields", "-E", "occurrence=f",
@@ -104,7 +135,7 @@ class TrafficCapture:
         for finding in found["findings"]:
             for evidence in finding["evidence"]:
                 evidence["capturedAt"] = captured_at
-        self._findings = found["findings"]
+        self._findings = found["findings"] if self.judge else []
 
     def add_to(self, result: Dict[str, Any]) -> Dict[str, Any]:
         """The step's result with what the recording showed added to it."""
