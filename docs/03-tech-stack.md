@@ -62,6 +62,7 @@ Pinned by digest in lab/docker-compose.yml. VERIFIED by docker pull and a versio
 |---|---|---|
 | instrumentisto/nmap | Nmap 7.98 | Started per action, removed after |
 | ghcr.io/sullo/nikto | Nikto 2.5.0 | Started per action, removed after |
+| postgis/postgis:16-3.4 | Throwaway database for the CivicFix target, pinned by digest in targets/civicfix |
 | ghcr.io/zaproxy/zaproxy | stable tag, see digest | Long running daemon |
 | bkimminich/juice-shop | latest tag, see digest | Lab target on 127.0.0.1:3001 |
 | projectdiscovery/nuclei | latest tag, see digest. Templates kept in a volume | Started per action, removed after |
